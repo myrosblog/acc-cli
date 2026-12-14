@@ -316,26 +316,9 @@ class AccAuth {
    * @throws {AUTH_LOGIN_IMS_TOKEN_GENERATION_FAILED}
    */
   async _resolveImsToken(alias, auth) {
-    // A generous margin avoids handing out a token that expires mid-session.
-    const SAFETY_MARGIN_MS = 10 * 60 * 1000;
-    const cache = this.config.get(AUTH_IMS_TOKENS_KEY) || {};
-    const cached = cache[alias];
-    // check cached validity
-    if (
-      cached?.accessToken &&
-      cached.expiresAt > Date.now() + SAFETY_MARGIN_MS
-    ) {
-      const friendlyDate = new Date(cached.expiresAt).toISOString();
-      this.logger.info(
-        `🔐 Re-using IMS access token (expires on ${friendlyDate})`,
-      );
-      return cached.accessToken;
-    }
-    if (cached) {
-      const friendlyDate = new Date(cached.expiresAt).toISOString();
-      this.logger.info(
-        `🔐 IMS access token expired on ${friendlyDate}. Generating a new one.`,
-      );
+    const cachedToken = this._readCachedImsToken(alias);
+    if (cachedToken) {
+      return cachedToken;
     }
     let resp;
     try {
@@ -355,7 +338,51 @@ class AccAuth {
     // expires_in }
     const accessToken = resp.access_token;
     const expiresInMs = (resp.expires_in ?? 0) * 1000;
-    const expiresAt = Date.now() + expiresInMs;
+    this._cacheImsToken(alias, accessToken, Date.now() + expiresInMs);
+    return accessToken;
+  }
+
+  /**
+   * Returns the IMS access token cached under {@link AUTH_IMS_TOKENS_KEY} for
+   * the alias, unless it is within a 10-minute safety margin of expiry.
+   *
+   * @param {string} alias - instance alias, used as the token cache key
+   * @returns {string|undefined} the cached token, or undefined when a new one is needed
+   */
+  _readCachedImsToken(alias) {
+    // A generous margin avoids handing out a token that expires mid-session.
+    const SAFETY_MARGIN_MS = 10 * 60 * 1000;
+    const cache = this.config.get(AUTH_IMS_TOKENS_KEY) || {};
+    const cached = cache[alias];
+    if (!cached) {
+      return undefined;
+    }
+    const friendlyDate = new Date(cached.expiresAt).toISOString();
+    if (
+      cached.accessToken &&
+      cached.expiresAt > Date.now() + SAFETY_MARGIN_MS
+    ) {
+      this.logger.info(
+        `🔐 Re-using IMS access token (expires on ${friendlyDate})`,
+      );
+      return cached.accessToken;
+    }
+    this.logger.info(
+      `🔐 IMS access token expired on ${friendlyDate}. Generating a new one.`,
+    );
+    return undefined;
+  }
+
+  /**
+   * Persists an IMS access token under {@link AUTH_IMS_TOKENS_KEY}, so the next
+   * CLI invocations reuse it until close to expiry.
+   *
+   * @param {string} alias - instance alias, used as the token cache key
+   * @param {string} accessToken - token sent as bearer to the instance
+   * @param {number} expiresAt - expiry, in ms since epoch
+   * @returns {void}
+   */
+  _cacheImsToken(alias, accessToken, expiresAt) {
     this.config.set(`${AUTH_IMS_TOKENS_KEY}.${alias}`, {
       accessToken,
       expiresAt,
@@ -364,7 +391,6 @@ class AccAuth {
     this.logger.info(
       `🔐 Generated a new IMS access token for ${alias} (expires on ${friendlyDate})`,
     );
-    return accessToken;
   }
 
   /**
