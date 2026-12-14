@@ -183,7 +183,7 @@ DESCRIPTION
   The currently supported authentication methods are:
 
   - Browser (preferred): In the browser with an Adobe ID, same as the Client Console [for instances with IMS]
-  - OAuth Server-to-Server: a JSON file from the Adobe Developer Console, usually for CI/CD [for instances with an IMS]
+  - OAuth Server-to-Server: a JSON file from the Adobe Developer Console, usually for CI/CD [for instances with IMS]
   - OAuth Access Token: a JWT token [for instances with IMS]
   - Operator User/Password: the classic operator login.
 
