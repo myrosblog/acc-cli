@@ -119,8 +119,11 @@ class AccInstancePush {
 
   /**
    * Handles an added or changed file: rebuilds the entity and pushes it.
+   * Failures are reported on the spinner and the logger, not thrown, so that
+   * the watcher keeps running.
    *
-   * @param {string} filePath - Changed file, relative to the watch path
+   * @param {string} filePath - Changed file, relative to the project path
+   * @returns {Promise<boolean>} true when pushed, false when skipped or failed
    */
   async push(filePath) {
     this.spinnerFilename = path.basename(filePath);
@@ -148,7 +151,7 @@ class AccInstancePush {
         this._getSpinnerPrefix(0) +
           `not part of any decomposed schema, skipping.`,
       );
-      return;
+      return false;
     }
 
     const { schemaConfig, xpath } = match;
@@ -171,7 +174,7 @@ class AccInstancePush {
       this.spinner.fail(
         this._getSpinnerPrefix(1) + `Exception: ${err.message}`,
       );
-      return;
+      return false;
     }
 
     try {
@@ -184,7 +187,7 @@ class AccInstancePush {
       );
       if (!pushed) {
         this.spinner.warn(this._getSpinnerPrefix(2) + `not pushed`);
-        return;
+        return false;
       }
 
       this.spinner.succeed(
@@ -194,6 +197,7 @@ class AccInstancePush {
       this.logger.verbose(
         `✅ ${chalk.green(path.basename(absolutePath))} pushed to ${chalk.cyan(schemaConfig.schemaId)}`,
       );
+      return true;
     } catch (err) {
       this.spinner.fail(
         this._getSpinnerPrefix(2) + `Exception: ${err.message}`,
@@ -201,6 +205,7 @@ class AccInstancePush {
       this.logger.error(
         `❌ Failed to push ${path.basename(absolutePath)}: ${err.message}`,
       );
+      return false;
     }
   }
 
