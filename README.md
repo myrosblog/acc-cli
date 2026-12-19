@@ -108,6 +108,7 @@ Read the [acc Architecture & Security](https://myrosblog.com/adobe-campaign/acc-
 - [`acc instance exec`](#acc-instance-exec)
 - [`acc instance info`](#acc-instance-info)
 - [`acc instance pull`](#acc-instance-pull)
+- [`acc instance push FILE`](#acc-instance-push-file)
 - [`acc instance queryDef`](#acc-instance-querydef)
 - [`acc instance soap`](#acc-instance-soap)
 - [`acc instance template`](#acc-instance-template)
@@ -516,6 +517,39 @@ EXAMPLES
 ```
 
 _See code: [src/commands/instance/pull.js](https://github.com/myrosblog/acc-cli/blob/main/src/commands/instance/pull.js)_
+
+## `acc instance push FILE`
+
+Push one decomposed file to an Adobe Campaign instance (via SOAP xtk:session#Write). Only files with 'decompose' configuration in acc.config.json can be pushed. The payload sent is saved in the dist folder.
+
+```
+USAGE
+  $ acc instance push FILE [-a <value>] [-p <value>] [-c <value>]
+
+ARGUMENTS
+  FILE  Decomposed file to push, relative to the current directory, e.g. a .js, .html or .sql file
+
+FLAGS
+  -a, --alias=<value>   Local alias for this instance, e.g. prod, staging, local. Defaults to the alias field of
+                        acc.config.json.
+  -c, --config=<value>  [default: ./acc.config.json] Path to the configuration file.
+  -p, --path=<value>    [default: current working directory] Path where the command should run.
+
+DESCRIPTION
+  Push one decomposed file to an Adobe Campaign instance (via SOAP xtk:session#Write). Only files with 'decompose'
+  configuration in acc.config.json can be pushed. The payload sent is saved in the dist folder.
+
+EXAMPLES
+  Push a JavaScript code to the instance of the alias in acc.config.json.
+
+    $ acc instance push "Administration/Configuration/JavaScript codes/cus/myScript.js"
+
+  Push the HTML source of a delivery to the staging instance.
+
+    $ acc instance push "Campaign Management/Deliveries/DM42.html" --alias staging
+```
+
+_See code: [src/commands/instance/push.js](https://github.com/myrosblog/acc-cli/blob/main/src/commands/instance/push.js)_
 
 ## `acc instance queryDef`
 

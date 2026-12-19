@@ -143,9 +143,15 @@ class DomUtilAcc extends DomUtil {
       current = el;
     }
     // A CDATA section cannot carry its own terminator, and the DOM throws on it.
-    // Escaping keeps the payload valid for files that legitimately contain "]]>".
-    const safeContent = currentContent.replaceAll("]]>", "]]&gt;");
-    current.appendChild(doc.createCDATASection(safeContent));
+    // "]]>" is split across two adjacent sections ("]]" then ">"), which the
+    // server reads back as the original text. An entity such as "&gt;" would be
+    // stored literally, since a CDATA section is not decoded.
+    const chunks = currentContent.split("]]>");
+    chunks.forEach((chunk, index) => {
+      const opening = index > 0 ? ">" : "";
+      const closing = index < chunks.length - 1 ? "]]" : "";
+      current.appendChild(doc.createCDATASection(opening + chunk + closing));
+    });
     return doc;
   }
 

@@ -107,6 +107,28 @@ describe("CLI fails fast (real binary, no instance)", function () {
     });
   });
 
+  describe("acc instance push", () => {
+    it("fails fast when the file argument is missing", async () => {
+      const err = await acc("instance", "push").then(
+        () => null,
+        (e) => e,
+      );
+      expect(err, "expected a non-zero exit").to.not.be.null;
+      expect(err.code).to.not.equal(0);
+      expect(err.stderr).to.match(/file/i);
+    });
+
+    it("fails fast when the file does not exist", async () => {
+      const err = await acc("instance", "push", "missing.js").then(
+        () => null,
+        (e) => e,
+      );
+      expect(err, "expected a non-zero exit").to.not.be.null;
+      expect(err.code).to.not.equal(0);
+      expect(err.stderr).to.match(/file not found: missing\.js/);
+    });
+  });
+
   describe("acc instance info", () => {
     it("fails fast with a clear error on an unknown alias", async () => {
       const err = await acc(

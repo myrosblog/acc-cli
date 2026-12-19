@@ -69,7 +69,7 @@ See the feature list in `./README.md` (single source of truth). Do not duplicate
 ```bash
 acc # default oclif output
 acc auth # handles authentication: login, list, init, ip
-acc instance # handles main logic: pull, check, exec, queryDef, soap, info, watch, template
+acc instance # handles main logic: pull, check, exec, queryDef, soap, info, watch, push, template
 acc monitor # handles monitoring: test
 acc telemetry # displays or changes the anonymous usage data sent by BaseCommand.finally
 ```

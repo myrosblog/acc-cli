@@ -58,6 +58,7 @@ import "./unit/commands/auth-decode.spec.js";
 import "./unit/commands/auth-index.spec.js";
 import "./unit/commands/config.spec.js";
 import "./unit/commands/instance-template.spec.js";
+import "./unit/commands/instance-push.spec.js";
 import "./unit/commands/instance-check.spec.js";
 import "./unit/commands/instance-pull.spec.js";
 import "./unit/commands/instance-exec.spec.js";

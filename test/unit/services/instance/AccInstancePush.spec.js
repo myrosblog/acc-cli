@@ -199,7 +199,7 @@ describe("AccInstancePush", () => {
     });
 
     it("should push the changed content to the server", async () => {
-      await accInstancePush.push(scriptPath);
+      expect(await accInstancePush.push(scriptPath)).to.be.true;
 
       expect(mockClient.NLWS.xml.xtkSession.write).to.have.been.calledOnce;
       const payload = mockClient.NLWS.xml.xtkSession.write.firstCall.args[0];
@@ -309,7 +309,7 @@ describe("AccInstancePush", () => {
         </schema>`),
       );
 
-      await accInstancePush.push(scriptPath);
+      expect(await accInstancePush.push(scriptPath)).to.be.false;
 
       expect(mockClient.NLWS.xml.xtkSession.write).to.not.have.been.called;
       expect(mockLogger.warn).to.have.been.calledWithMatch(/is an XML element/);
@@ -320,7 +320,7 @@ describe("AccInstancePush", () => {
       const deliveryPath = "Campaign Management/Deliveries/DM42.html";
       fs.outputFileSync(join(projectPath, deliveryPath), "<p>orphan</p>");
 
-      await accInstancePush.push(deliveryPath);
+      expect(await accInstancePush.push(deliveryPath)).to.be.false;
 
       expect(mockClient.NLWS.xml.xtkSession.write).to.not.have.been.called;
       expect(mockLogger.error).to.have.been.calledWithMatch({
@@ -331,7 +331,7 @@ describe("AccInstancePush", () => {
     it("should report a failed push without throwing", async () => {
       mockClient.NLWS.xml.xtkSession.write.rejects(new Error("SOAP down"));
 
-      await accInstancePush.push(scriptPath);
+      expect(await accInstancePush.push(scriptPath)).to.be.false;
 
       expect(mockLogger.error).to.have.been.calledWithMatch(
         /Failed to push integrationTest.js/,
@@ -344,7 +344,7 @@ describe("AccInstancePush", () => {
     it("should skip a file outside the decompose configuration", async () => {
       fs.writeFileSync(join(projectPath, "notWatched.js"), "// noise");
 
-      await accInstancePush.push("notWatched.js");
+      expect(await accInstancePush.push("notWatched.js")).to.be.false;
 
       expect(mockClient.NLWS.xml.xtkSession.write).to.not.have.been.called;
       expect(mockLogger.error).to.have.been.calledWithMatch({

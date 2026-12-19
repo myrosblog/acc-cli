@@ -195,6 +195,7 @@ E(
   "Watch is already running. Stop the current watch before starting a new one.",
 );
 // INSTANCE push
+E("INSTANCE_PUSH_FILE_NOT_FOUND", "Push failed: file not found: %s");
 E(
   "INSTANCE_PUSH_FILE_NOT_IN_SCOPE",
   "File not part of any decomposed schema. Only files defined in 'decompose' can be pushed.",

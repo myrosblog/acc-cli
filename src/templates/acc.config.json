@@ -9,7 +9,7 @@
   },
   // List of schemas (SQL tables) for acc:
   // - to download, with "acc instance pull"
-  // - to upload, with "acc instance watch"
+  // - to upload, with "acc instance push" and "acc instance watch"
   "schemas": [
     {
       // One entry per schema, identified by its schema id (namespace:name)
