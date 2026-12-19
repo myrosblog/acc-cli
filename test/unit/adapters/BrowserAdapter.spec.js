@@ -1,11 +1,18 @@
 import { expect } from "chai";
 import sinon from "sinon";
+import fs from "node:fs";
+import path from "node:path";
+import tmp from "tmp";
 import BrowserAdapter, {
   signInUrl,
 } from "../../../src/adapters/BrowserAdapter.js";
 
 const HOST = "https://instance1.campaign.adobe.com";
 const CALLBACK_URL = `${HOST}/nms/imslogin.jssp?type=console&code=abc`;
+const LAUNCH_OPTIONS = {
+  headless: false,
+  ignoreDefaultArgs: ["--use-mock-keychain", "--password-store=basic"],
+};
 
 /**
  * Fake playwright Response of the sign-in callback.
@@ -25,24 +32,27 @@ const makeResponse = ({
 });
 
 /**
- * Fake playwright-core module whose browser answers with the given response.
- * @param {object} [options] - response, or waitForResponse to override it
- * @returns {{ load: Function, chromium: object, browser: object, page: object }} the fakes
+ * Fake playwright-core module whose persistent context answers with the given response.
+ * @param {object} [options] - response, waitForResponse to override it, and
+ *   openPages: the tabs open when the context starts
+ * @returns {{ load: Function, chromium: object, context: object, page: object }} the fakes
  */
 const makePlaywright = ({
   response = makeResponse(),
   waitForResponse,
+  openPages,
 } = {}) => {
   const page = {
     waitForResponse: waitForResponse || sinon.stub().resolves(response),
     goto: sinon.stub().resolves(),
   };
-  const browser = {
+  const context = {
+    pages: sinon.stub().returns(openPages ?? [page]),
     newPage: sinon.stub().resolves(page),
     close: sinon.stub().resolves(),
   };
-  const chromium = { launch: sinon.stub().resolves(browser) };
-  return { load: sinon.stub().resolves({ chromium }), chromium, browser, page };
+  const chromium = { launchPersistentContext: sinon.stub().resolves(context) };
+  return { load: sinon.stub().resolves({ chromium }), chromium, context, page };
 };
 
 describe("BrowserAdapter", () => {
@@ -66,29 +76,72 @@ describe("BrowserAdapter", () => {
 
       const playwright = await adapter.loadPlaywright();
 
-      expect(playwright.chromium.launch).to.be.a("function");
+      expect(playwright.chromium.launchPersistentContext).to.be.a("function");
+    });
+
+    it("should use a temporary profile by default", () => {
+      expect(new BrowserAdapter().profilesDir).to.equal("");
     });
   });
 
   describe("signIn", () => {
     it("should open the console sign-in page and return the IMS access token", async () => {
-      const { load, chromium, browser, page } = makePlaywright();
+      const { load, chromium, context, page } = makePlaywright();
       const adapter = new BrowserAdapter(load);
 
       const token = await adapter.signIn(HOST);
 
       expect(token).to.equal("eyJh.eyJp.sig_-1");
-      expect(chromium.launch).to.have.been.calledOnceWith({
+      // An empty directory makes Playwright create a temporary profile
+      expect(chromium.launchPersistentContext).to.have.been.calledOnceWith("", {
         channel: "msedge",
-        headless: false,
+        ...LAUNCH_OPTIONS,
       });
+      expect(context.newPage).not.to.have.been.called;
       expect(page.goto).to.have.been.calledOnceWith(
         `${HOST}/nms/imslogin.jssp?type=console`,
       );
       expect(page.waitForResponse.firstCall.args[1]).to.deep.equal({
         timeout: 5 * 60 * 1000,
       });
-      expect(browser.close).to.have.been.calledOnce;
+      expect(context.close).to.have.been.calledOnce;
+    });
+
+    it("should keep the profile of each browser in its own sub-directory, owner only", async () => {
+      const cacheDir = tmp.dirSync({ unsafeCleanup: true });
+      const profilesDir = path.join(cacheDir.name, "browser-profile");
+      const { load, chromium, context } = makePlaywright();
+      chromium.launchPersistentContext
+        .onFirstCall()
+        .rejects(new Error("Chromium distribution 'msedge' is not found"))
+        .onSecondCall()
+        .resolves(context);
+      const adapter = new BrowserAdapter(load, profilesDir);
+
+      await adapter.signIn(HOST);
+
+      expect(chromium.launchPersistentContext.firstCall.args[0]).to.equal(
+        path.join(profilesDir, "msedge"),
+      );
+      expect(chromium.launchPersistentContext.secondCall.args[0]).to.equal(
+        path.join(profilesDir, "chrome"),
+      );
+      const { mode } = fs.statSync(profilesDir);
+      // Windows has no POSIX permissions
+      if (process.platform !== "win32") {
+        expect(mode & 0o777).to.equal(0o700);
+      }
+      cacheDir.removeCallback();
+    });
+
+    it("should open a tab when the context starts without one", async () => {
+      const { load, context, page } = makePlaywright({ openPages: [] });
+      const adapter = new BrowserAdapter(load);
+
+      await adapter.signIn(HOST);
+
+      expect(context.newPage).to.have.been.calledOnce;
+      expect(page.goto).to.have.been.calledOnce;
     });
 
     it("should pass a custom timeout", async () => {
@@ -123,28 +176,32 @@ describe("BrowserAdapter", () => {
     });
 
     it("should fall back to Chrome, then to the Playwright Chromium", async () => {
-      const { load, chromium, browser } = makePlaywright();
-      chromium.launch
+      const { load, chromium, context } = makePlaywright();
+      chromium.launchPersistentContext
         .onFirstCall()
         .rejects(new Error("Chromium distribution 'msedge' is not found\nmore"))
         .onSecondCall()
         .rejects(new Error("Chromium distribution 'chrome' is not found"))
         .onThirdCall()
-        .resolves(browser);
+        .resolves(context);
       const adapter = new BrowserAdapter(load);
 
       await adapter.signIn(HOST);
 
-      expect(chromium.launch.secondCall.args[0].channel).to.equal("chrome");
-      expect(chromium.launch.thirdCall.args[0]).to.deep.equal({
-        channel: undefined,
-        headless: false,
-      });
+      expect(
+        chromium.launchPersistentContext.secondCall.args[1].channel,
+      ).to.equal("chrome");
+      expect(chromium.launchPersistentContext.thirdCall.args).to.deep.equal([
+        "",
+        { channel: undefined, ...LAUNCH_OPTIONS },
+      ]);
     });
 
     it("should list why each browser failed to launch", async () => {
       const { load, chromium } = makePlaywright();
-      chromium.launch.rejects(new Error("not found\nstack details"));
+      chromium.launchPersistentContext.rejects(
+        new Error("not found\nstack details"),
+      );
       const adapter = new BrowserAdapter(load);
 
       await expect(adapter.signIn(HOST)).to.be.rejectedWith(
@@ -154,12 +211,12 @@ describe("BrowserAdapter", () => {
 
     it("should reject and close the browser when the instance redirects without a token", async () => {
       const response = makeResponse({ ok: false, status: 302 });
-      const { load, browser } = makePlaywright({ response });
+      const { load, context } = makePlaywright({ response });
       const adapter = new BrowserAdapter(load);
 
       await expect(adapter.signIn(HOST)).to.be.rejectedWith(/HTTP 302/);
       expect(response.text).not.to.have.been.called;
-      expect(browser.close).to.have.been.calledOnce;
+      expect(context.close).to.have.been.calledOnce;
     });
 
     it("should reject when the page holds no token", async () => {
@@ -173,13 +230,13 @@ describe("BrowserAdapter", () => {
     });
 
     it("should reject and close the browser when the sign-in times out", async () => {
-      const { load, browser } = makePlaywright({
+      const { load, context } = makePlaywright({
         waitForResponse: sinon.stub().rejects(new Error("Timeout exceeded")),
       });
       const adapter = new BrowserAdapter(load);
 
       await expect(adapter.signIn(HOST)).to.be.rejectedWith("Timeout exceeded");
-      expect(browser.close).to.have.been.calledOnce;
+      expect(context.close).to.have.been.calledOnce;
     });
   });
 });

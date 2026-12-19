@@ -1,3 +1,6 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+
 /**
  * Endpoint to login via Adobe ID through IMS.
  * @type {string}
@@ -29,6 +32,13 @@ const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
 const BROWSER_CHANNELS = ["msedge", "chrome", undefined];
 
 /**
+ * Default Playwright flags removed so that Chromium encrypts the cookies of the
+ * profile with the OS keychain (macOS, Linux) instead of a fixed key.
+ * @type {string[]}
+ */
+const IGNORED_DEFAULT_ARGS = ["--use-mock-keychain", "--password-store=basic"];
+
+/**
  * URL of the instance page where the user signs in with Adobe ID
  * @param {string} host - URL of the Adobe Campaign instance
  * @returns {string} e.g. https://instance1.campaign.adobe.com/nms/imslogin.jssp?type=console
@@ -43,6 +53,9 @@ export function signInUrl(host) {
  * in with. A browser is needed because the IMS client belongs to the instance:
  * IMS only redirects to the instance, not to a local port like aio
  *
+ * The browser profile is kept in `profilesDir`, one sub-directory per browser,
+ * so the Adobe ID and identity provider sessions are reused by the next sign-in.
+ *
  * @class BrowserAdapter
  * @since 1.10.0
  */
@@ -50,9 +63,12 @@ class BrowserAdapter {
   /**
    * @param {Function} [loadPlaywright] - () => Promise of the playwright-core
    *   module, loaded on sign-in only so other commands do not pay for it
+   * @param {string} [profilesDir] - directory of the kept browser profiles.
+   *   Empty: a temporary profile, removed when the browser closes.
    */
-  constructor(loadPlaywright) {
+  constructor(loadPlaywright, profilesDir = "") {
     this.loadPlaywright = loadPlaywright || (() => import("playwright-core"));
+    this.profilesDir = profilesDir;
   }
 
   /**
@@ -67,9 +83,14 @@ class BrowserAdapter {
    */
   async signIn(host, timeoutMs = SIGN_IN_TIMEOUT_MS) {
     const { chromium } = await this.loadPlaywright();
-    const browser = await launchInstalledBrowser(chromium);
+    if (this.profilesDir) {
+      // Owner only: the profile holds the Adobe ID session cookies
+      await fs.mkdir(this.profilesDir, { recursive: true, mode: 0o700 });
+    }
+    const context = await launchInstalledBrowser(chromium, this.profilesDir);
     try {
-      const page = await browser.newPage();
+      // A persistent context opens with a blank tab: reuse it
+      const page = context.pages()[0] ?? (await context.newPage());
       // Listen before navigating, so a fast redirect is not missed
       const [response] = await Promise.all([
         page.waitForResponse(isSignInCallback, { timeout: timeoutMs }),
@@ -77,7 +98,7 @@ class BrowserAdapter {
       ]);
       return await readToken(response);
     } finally {
-      await browser.close();
+      await context.close();
     }
   }
 }
@@ -85,20 +106,28 @@ class BrowserAdapter {
 /**
  * Launches the first browser available in {@link BROWSER_CHANNELS}, in a
  * visible window since the user types a password and may answer an MFA.
+ * Each browser gets its own profile: Edge and Chrome encrypt cookies with
+ * different keys, so they cannot share one.
  * @param {object} chromium - the playwright-core chromium launcher
- * @returns {Promise<object>} the playwright Browser
+ * @param {string} profilesDir - directory of the kept profiles, or "" for a temporary one
+ * @returns {Promise<object>} the playwright BrowserContext
  * @throws {Error} listing why each browser failed to launch
  */
-async function launchInstalledBrowser(chromium) {
+async function launchInstalledBrowser(chromium, profilesDir) {
   const failures = [];
   for (const channel of BROWSER_CHANNELS) {
+    const browserName = channel ?? "chromium";
+    // Playwright creates a temporary profile for an empty directory
+    const profileDir = profilesDir ? path.join(profilesDir, browserName) : "";
     try {
       // eslint-disable-next-line no-await-in-loop -- the first browser that starts is used
-      return await chromium.launch({ channel, headless: false });
+      return await chromium.launchPersistentContext(profileDir, {
+        channel,
+        headless: false,
+        ignoreDefaultArgs: IGNORED_DEFAULT_ARGS,
+      });
     } catch (error) {
-      failures.push(
-        `${channel ?? "chromium"}: ${error.message.split("\n")[0]}`,
-      );
+      failures.push(`${browserName}: ${error.message.split("\n")[0]}`);
     }
   }
   throw new Error(`no browser could be launched (${failures.join("; ")})`);

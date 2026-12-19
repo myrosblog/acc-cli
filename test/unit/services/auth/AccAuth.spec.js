@@ -943,6 +943,24 @@ describe("AccAuth", function () {
         accessToken: signedInToken,
         expiresAt,
       });
+      // A temporary profile has no directory to name
+      expect(mockLogger.info).not.to.have.been.calledWith(
+        sinon.match(/Browser profile directory/),
+      );
+    });
+
+    it("names the kept browser profile directory", async function () {
+      const browser = {
+        signIn: sinon.stub().resolves(signedInToken),
+        profilesDir: "/cache/browser-profile",
+      };
+      auth = makeAuth({ browser });
+
+      await auth.login({ alias: "me" });
+
+      expect(mockLogger.info).to.have.been.calledWith(
+        "📁 Browser profile directory: /cache/browser-profile",
+      );
     });
 
     it("stores a token without expiry claim as expired, so the next login signs in again", async function () {

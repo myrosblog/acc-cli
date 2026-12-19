@@ -387,6 +387,12 @@ class AccAuth {
       throw new AUTH_LOGIN_IMS_SIGNIN_NOT_INTERACTIVE();
     }
     this.logger.info(`🌐 Sign in with Adobe ID in the browser`);
+    // Named so users know what to delete to sign the Adobe ID out
+    if (this.browser.profilesDir) {
+      this.logger.info(
+        `📁 Browser profile directory: ${this.browser.profilesDir}`,
+      );
+    }
     let accessToken;
     let expiresAt;
     try {
