@@ -28,6 +28,8 @@ const {
   AUTH_LOGIN_TOKEN_MISSING,
   AUTH_LOGIN_IMS_CREDENTIALS_MISSING,
   AUTH_LOGIN_IMS_TOKEN_GENERATION_FAILED,
+  AUTH_LOGIN_IMS_SIGNIN_NOT_INTERACTIVE,
+  AUTH_LOGIN_IMS_SIGNIN_FAILED,
   AUTH_LOGIN_INVALID_METHOD,
   AUTH_INIT_JSON_FILE_NOT_FOUND,
   AUTH_INIT_JSON_FILE_INVALID,
@@ -108,6 +110,10 @@ describe("AccAuth", function () {
       expect(mockLogger.info).to.have.been.calledWith(
         "🔑 Reading authentication from test-config-path",
       );
+    });
+
+    it("should sign in with the BrowserAdapter by default", function () {
+      expect(auth.browser.signIn).to.be.a("function");
     });
 
     it("should throw AUTH_CONSTR_SDK_MISSING when SDK is missing", function () {
@@ -885,6 +891,144 @@ describe("AccAuth", function () {
     });
   });
 
+  describe("login (ImsBrowser)", function () {
+    const host = "https://instance1.campaign.adobe.com";
+    const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+    // IMS access tokens carry created_at + expires_in, both in ms
+    const signedInToken = [
+      "e30",
+      Buffer.from(
+        JSON.stringify({
+          created_at: String(expiresAt - 86400000),
+          expires_in: "86400000",
+        }),
+      ).toString("base64url"),
+      "sig",
+    ].join(".");
+
+    // Build a AccAuth wired with a stubbed browser, plus the instance record
+    // and (optional) persisted token cache it should read.
+    const makeAuth = ({ browser, tokenCache, interactive = true, record }) => {
+      mockConfig.get
+        .withArgs("acc.auth.instances")
+        .returns({ me: record || { host, authMethod: "ImsBrowser" } });
+      mockConfig.get.withArgs("acc.auth.imsTokens").returns(tokenCache);
+      mockPrompt.isInteractive.returns(interactive);
+      return new AccAuth(
+        mockLogger,
+        mockSdk,
+        mockConfig,
+        mockPrompt,
+        mockMakeCache,
+        undefined,
+        undefined,
+        browser,
+      );
+    };
+
+    it("signs in, feeds the token to the SDK and caches it with its expiry", async function () {
+      const browser = { signIn: sinon.stub().resolves(signedInToken) };
+      auth = makeAuth({ browser });
+      const prep = sinon.spy(auth, "_prepareConnectionParameters");
+
+      const client = await auth.login({ alias: "me" });
+
+      expect(client).to.exist;
+      expect(mockLogger.info).to.have.been.calledWith(
+        `↔️ Connecting to ${host}/nms/imslogin.jssp?type=console via Adobe ID in the browser...`,
+      );
+      expect(browser.signIn).to.have.been.calledOnceWith(host);
+      expect(prep.firstCall.args[3]).to.equal(signedInToken);
+      expect(mockConfig.set).to.have.been.calledWith("acc.auth.imsTokens.me", {
+        accessToken: signedInToken,
+        expiresAt,
+      });
+      // A temporary profile has no directory to name
+      expect(mockLogger.info).not.to.have.been.calledWith(
+        sinon.match(/Browser profile directory/),
+      );
+    });
+
+    it("names the kept browser profile directory", async function () {
+      const browser = {
+        signIn: sinon.stub().resolves(signedInToken),
+        profilesDir: "/cache/browser-profile",
+      };
+      auth = makeAuth({ browser });
+
+      await auth.login({ alias: "me" });
+
+      expect(mockLogger.info).to.have.been.calledWith(
+        "📁 Browser profile directory: /cache/browser-profile",
+      );
+    });
+
+    it("stores a token without expiry claim as expired, so the next login signs in again", async function () {
+      const tokenWithoutExpiry = "e30.e30.sig";
+      const browser = { signIn: sinon.stub().resolves(tokenWithoutExpiry) };
+      auth = makeAuth({ browser });
+
+      await auth.login({ alias: "me" });
+
+      const setCall = mockConfig.set
+        .getCalls()
+        .find((c) => c.args[0] === "acc.auth.imsTokens.me");
+      expect(setCall.args[1].accessToken).to.equal(tokenWithoutExpiry);
+      expect(setCall.args[1].expiresAt).to.be.at.most(Date.now());
+    });
+
+    it("re-uses a cached token without opening a browser, even when not interactive", async function () {
+      const browser = { signIn: sinon.stub() };
+      auth = makeAuth({
+        browser,
+        interactive: false,
+        tokenCache: { me: { accessToken: "cached", expiresAt } },
+      });
+      const prep = sinon.spy(auth, "_prepareConnectionParameters");
+
+      await auth.login({ alias: "me" });
+
+      expect(browser.signIn).not.to.have.been.called;
+      expect(prep.firstCall.args[3]).to.equal("cached");
+    });
+
+    it("throws AUTH_LOGIN_IMS_SIGNIN_NOT_INTERACTIVE without a terminal", async function () {
+      const browser = { signIn: sinon.stub() };
+      auth = makeAuth({ browser, interactive: false });
+
+      await expect(auth.login({ alias: "me" })).to.be.rejectedWith(
+        AUTH_LOGIN_IMS_SIGNIN_NOT_INTERACTIVE,
+      );
+      expect(browser.signIn).not.to.have.been.called;
+    });
+
+    it("wraps a browser failure as AUTH_LOGIN_IMS_SIGNIN_FAILED", async function () {
+      const browser = {
+        signIn: sinon.stub().rejects(new Error("Timeout exceeded")),
+      };
+      auth = makeAuth({ browser });
+
+      await expect(auth.login({ alias: "me" })).to.be.rejectedWith(
+        AUTH_LOGIN_IMS_SIGNIN_FAILED,
+        /Timeout exceeded/,
+      );
+      expect(mockConfig.set).not.to.have.been.calledWith(
+        "acc.auth.imsTokens.me",
+      );
+    });
+
+    it("throws AUTH_LOGIN_ALIAS_INVALID without host", async function () {
+      auth = makeAuth({
+        browser: { signIn: sinon.stub() },
+        record: { authMethod: "ImsBrowser" },
+      });
+
+      await expect(auth.login({ alias: "me" })).to.be.rejectedWith(
+        AUTH_LOGIN_ALIAS_INVALID,
+      );
+    });
+  });
+
   describe("init with --json-file", function () {
     // Shape of the credential downloaded from the Adobe Developer Console
     // (Credentials > OAuth Server-to-Server > Download JSON).
@@ -1161,6 +1305,33 @@ describe("AccAuth", function () {
       });
     });
 
+    it("should only prompt for host and alias when method is ImsBrowser", async function () {
+      mockConfig.get.returns(null);
+      const mockPrompt = {
+        isInteractive: sinon.stub().returns(true),
+        input: sinon.stub(),
+        password: sinon.stub(),
+        select: sinon.stub().resolves("ImsBrowser"),
+      };
+      // Prompt order: host -> method -> alias
+      mockPrompt.input
+        .onCall(0)
+        .resolves("http://localhost") // host
+        .onCall(1)
+        .resolves("prod"); // alias
+      auth = new AccAuth(mockLogger, mockSdk, mockConfig, mockPrompt);
+      sinon.stub(auth, "login").resolves();
+
+      await auth.init({});
+
+      expect(mockPrompt.input.callCount).to.equal(2);
+      expect(mockPrompt.password.called).to.be.false;
+      expect(mockConfig.set.firstCall.args[1]).to.deep.equal({
+        host: "http://localhost",
+        authMethod: "ImsBrowser",
+      });
+    });
+
     it("should prompt for S2S credentials when method is ImsServerToServer", async function () {
       mockConfig.get.returns(null);
       const mockPrompt = {
@@ -1363,6 +1534,17 @@ describe("AccAuth", function () {
       );
       expect(actual).to.be.an.instanceof(ConnectionParameters);
       // S2S reuses the IMS bearer path once the token has been generated.
+      expect(actual._credentials._type).to.equal("ImsBearerToken");
+      expect(actual._options.sessionInfo).to.equal(true);
+    });
+
+    it("should prepare an Adobe ID connection from the signed-in bearer token", async () => {
+      const actual = auth._prepareConnectionParameters(
+        "ImsBrowser",
+        { host: "host" },
+        {},
+        "signed-in-token",
+      );
       expect(actual._credentials._type).to.equal("ImsBearerToken");
       expect(actual._options.sessionInfo).to.equal(true);
     });

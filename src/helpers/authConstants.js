@@ -23,17 +23,18 @@ export const AUTH_IMS_TOKENS_KEY = "acc.auth.imsTokens";
 
 /**
  * Supported authentication methods, stored per-instance under `authMethod`.
- * Legacy instances without `authMethod` are treated as `UserPassword`.
- * `ImsServerToServer` stores OAuth Server-to-Server credentials and generates an
- * IMS access token on demand (since 1.5.0); `ImsBearerToken` stores a token the
- * user pasted by hand.
- * @type {{ USER_PASSWORD: string, IMS_BEARER_TOKEN: string, IMS_SERVER_TO_SERVER: string }}
+ * `ImsBrowser` stores the token retrieved from the browser (since 1.10)
+ * `ImsServerToServer` stores OAuth Server-to-Server (since 1.5.0)
+ * `ImsBearerToken` stores a token the user pasted by hand.
+ * Credentials stored pre-1.2 without `authMethod` are treated as `UserPassword`.
+ * @type {{ IMS_BROWSER: string, IMS_SERVER_TO_SERVER: string, IMS_BEARER_TOKEN: string, USER_PASSWORD: string }}
  * @since 1.2.0
  */
 export const AUTH_METHODS = {
-  USER_PASSWORD: "UserPassword",
-  IMS_BEARER_TOKEN: "ImsBearerToken",
+  IMS_BROWSER: "ImsBrowser",
   IMS_SERVER_TO_SERVER: "ImsServerToServer",
+  IMS_BEARER_TOKEN: "ImsBearerToken",
+  USER_PASSWORD: "UserPassword",
 };
 
 /**

@@ -27,9 +27,10 @@ describe("AuthInit", function () {
 
   it("should restrict --method to the supported auth methods", () => {
     expect(AuthInit.flags.method.options).to.deep.equal([
-      "UserPassword",
-      "ImsBearerToken",
+      "ImsBrowser",
       "ImsServerToServer",
+      "ImsBearerToken",
+      "UserPassword",
     ]);
   });
 

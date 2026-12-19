@@ -8,6 +8,7 @@ import Config from "@adobe/aio-lib-core-config/src/Config.js";
 // acc
 import makeLogger from "./helpers/makeLogger.js";
 import AccCache from "./helpers/AccCache.js";
+import BrowserAdapter from "./adapters/BrowserAdapter.js";
 import AccAuth from "./services/auth/AccAuth.js";
 import AccConfig, { CONFIG_FILENAME } from "./services/config/AccConfig.js";
 import AccMonitor from "./services/monitor/AccMonitor.js";
@@ -72,6 +73,11 @@ export default class BaseCommand extends Command {
       undefined,
       // Marks each login stage, as InstanceCommand does for the AccInstance* services.
       (text) => this.spinner(text),
+      // One browser profile for all aliases: the Adobe ID session is shared by instances
+      new BrowserAdapter(
+        undefined,
+        path.join(this.config.cacheDir, "browser-profile"),
+      ),
     ));
   }
 
