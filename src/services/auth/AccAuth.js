@@ -18,6 +18,8 @@ const {
   AUTH_LOGIN_TOKEN_MISSING,
   AUTH_LOGIN_IMS_CREDENTIALS_MISSING,
   AUTH_LOGIN_IMS_TOKEN_GENERATION_FAILED,
+  AUTH_LOGIN_IMS_SIGNIN_NOT_INTERACTIVE,
+  AUTH_LOGIN_IMS_SIGNIN_FAILED,
   AUTH_LOGIN_INVALID_METHOD,
   AUTH_INIT_INVALID_METHOD,
   AUTH_INIT_JSON_FILE_METHOD_CONFLICT,
@@ -26,7 +28,9 @@ import SdkAdapter from "../../adapters/SdkAdapter.js";
 import AioConfigAdapter from "../../adapters/AioConfigAdapter.js";
 import PromptAdapter from "../../adapters/PromptAdapter.js";
 import ImsAuthAdapter from "../../adapters/ImsAuthAdapter.js";
+import BrowserAdapter, { signInUrl } from "../../adapters/BrowserAdapter.js";
 import soapLogObserver from "../../helpers/soapLogObserver.js";
+import { decodeJwt, summarizeExpiry } from "../../helpers/jwt.js";
 import { createNoopSpinner, withSpinner } from "../../helpers/withSpinner.js";
 import { isBlank, loadS2SJsonFile } from "../../helpers/s2sCredentials.js";
 import {
@@ -41,7 +45,8 @@ import {
  * Campaign CLI class for managing ACC (Campaign Classic) instances.
  * Provides authentication, instance management, and connection capabilities.
  *
- * Works with 3 methods:
+ * Works with 4 methods:
+ * - Adobe ID, signed in the browser (same as the Client Console)
  * - IMS OAuth Server-to-Server (Client Id, Secret, Org Id, Scopes)
  * - IMS Access token (JWT, starts with 'eyJ...')
  * - Operator (User, password)
@@ -77,11 +82,21 @@ class AccAuth {
    * @param {ImsAuthAdapter} [imsAuth] - IMS S2S token generator (injectable for tests)
    * @param {Function} [createSpinner] - factory (text) => ora spinner, marking
    *   each login stage. Defaults to a no-op for callers rendering no progress.
+   * @param {BrowserAdapter} [browser] - sign-in with Adobe ID in the browser (injectable for tests)
    * @throws {AUTH_CONSTR_SDK_MISSING} Throws if SDK or auth parameters are missing
    * @example
    * const auth = new AccAuth(sdk, auth);
    */
-  constructor(logger, sdk, config, prompt, makeCache, imsAuth, createSpinner) {
+  constructor(
+    logger,
+    sdk,
+    config,
+    prompt,
+    makeCache,
+    imsAuth,
+    createSpinner,
+    browser,
+  ) {
     if (!sdk) {
       throw new AUTH_CONSTR_SDK_MISSING();
     }
@@ -93,6 +108,7 @@ class AccAuth {
     this.makeCache = makeCache;
     this.imsAuth = imsAuth || new ImsAuthAdapter();
     this.createSpinner = createSpinner || createNoopSpinner;
+    this.browser = browser || new BrowserAdapter();
     logCredentialsFile(this.logger, this.config.global()?.file);
     this.instances = this.config.get(AUTH_INSTANCES_KEY) || {};
     this.instanceIds = Object.keys(this.instances);
@@ -240,6 +256,14 @@ class AccAuth {
         { text: "IMS access token" },
         () => this._resolveImsToken(cliOptions.alias, auth),
       );
+    } else if (authMethod === AUTH_METHODS.IMS_BROWSER) {
+      if (!host) {
+        throw new AUTH_LOGIN_ALIAS_INVALID();
+      }
+      this.logger.info(
+        `↔️ Connecting to ${signInUrl(host)} via Adobe ID in the browser...`,
+      );
+      bearerToken = await this._resolveImsBrowserToken(cliOptions.alias, host);
     } else {
       throw new AUTH_LOGIN_INVALID_METHOD();
     }
@@ -316,26 +340,9 @@ class AccAuth {
    * @throws {AUTH_LOGIN_IMS_TOKEN_GENERATION_FAILED}
    */
   async _resolveImsToken(alias, auth) {
-    // A generous margin avoids handing out a token that expires mid-session.
-    const SAFETY_MARGIN_MS = 10 * 60 * 1000;
-    const cache = this.config.get(AUTH_IMS_TOKENS_KEY) || {};
-    const cached = cache[alias];
-    // check cached validity
-    if (
-      cached?.accessToken &&
-      cached.expiresAt > Date.now() + SAFETY_MARGIN_MS
-    ) {
-      const friendlyDate = new Date(cached.expiresAt).toISOString();
-      this.logger.info(
-        `🔐 Re-using IMS access token (expires on ${friendlyDate})`,
-      );
-      return cached.accessToken;
-    }
-    if (cached) {
-      const friendlyDate = new Date(cached.expiresAt).toISOString();
-      this.logger.info(
-        `🔐 IMS access token expired on ${friendlyDate}. Generating a new one.`,
-      );
+    const cachedToken = this._readCachedImsToken(alias);
+    if (cachedToken) {
+      return cachedToken;
     }
     let resp;
     try {
@@ -355,7 +362,95 @@ class AccAuth {
     // expires_in }
     const accessToken = resp.access_token;
     const expiresInMs = (resp.expires_in ?? 0) * 1000;
-    const expiresAt = Date.now() + expiresInMs;
+    this._cacheImsToken(alias, accessToken, Date.now() + expiresInMs);
+    return accessToken;
+  }
+
+  /**
+   * Resolves an IMS access token for an `ImsBrowser` instance. Reuses the
+   * cached token like {@link AccAuth#_resolveImsToken}; otherwise opens a
+   * browser where the user signs in with Adobe ID, as in the Client Console.
+   *
+   * @param {string} alias - instance alias, used as the token cache key
+   * @param {string} host - URL of the instance, which serves the sign-in page
+   * @returns {Promise<string>} a valid IMS access token
+   * @throws {AUTH_LOGIN_IMS_SIGNIN_NOT_INTERACTIVE|AUTH_LOGIN_IMS_SIGNIN_FAILED}
+   * @since 1.10.0
+   */
+  async _resolveImsBrowserToken(alias, host) {
+    const cachedToken = this._readCachedImsToken(alias);
+    if (cachedToken) {
+      return cachedToken;
+    }
+    // Throw an error if in CI/CD environment
+    if (!this.prompt.isInteractive()) {
+      throw new AUTH_LOGIN_IMS_SIGNIN_NOT_INTERACTIVE();
+    }
+    this.logger.info(`🌐 Sign in with Adobe ID in the browser`);
+    // Named so users know what to delete to sign the Adobe ID out
+    const profileDir = this.browser.profileDir(host);
+    if (profileDir) {
+      this.logger.info(`📁 Browser profile directory: ${profileDir}`);
+    }
+    let accessToken;
+    let expiresAt;
+    try {
+      accessToken = await withSpinner(
+        this.createSpinner,
+        { text: "Adobe ID sign-in" },
+        () => this.browser.signIn(host),
+      );
+      // The IMS token response is not exposed by the page: the expiry comes from the token claims
+      expiresAt = summarizeExpiry(decodeJwt(accessToken).payload).expiresAt;
+    } catch (error) {
+      throw wrapSdkError(error, AUTH_LOGIN_IMS_SIGNIN_FAILED);
+    }
+    // No expiry claim: stored as expired, so the next login signs in again
+    this._cacheImsToken(alias, accessToken, expiresAt?.getTime() ?? Date.now());
+    return accessToken;
+  }
+
+  /**
+   * Returns the IMS access token cached under {@link AUTH_IMS_TOKENS_KEY} for
+   * the alias, unless it is within a 10-minute safety margin of expiry.
+   *
+   * @param {string} alias - instance alias, used as the token cache key
+   * @returns {string|undefined} the cached token, or undefined when a new one is needed
+   */
+  _readCachedImsToken(alias) {
+    // A generous margin avoids handing out a token that expires mid-session.
+    const SAFETY_MARGIN_MS = 10 * 60 * 1000;
+    const cache = this.config.get(AUTH_IMS_TOKENS_KEY) || {};
+    const cached = cache[alias];
+    if (!cached) {
+      return undefined;
+    }
+    const friendlyDate = new Date(cached.expiresAt).toISOString();
+    if (
+      cached.accessToken &&
+      cached.expiresAt > Date.now() + SAFETY_MARGIN_MS
+    ) {
+      this.logger.info(
+        `🔐 Re-using IMS access token (expires on ${friendlyDate})`,
+      );
+      return cached.accessToken;
+    }
+    this.logger.info(
+      `🔐 IMS access token expired on ${friendlyDate}. Generating a new one.`,
+    );
+    return undefined;
+  }
+
+  /**
+   * Persists an IMS access token under {@link AUTH_IMS_TOKENS_KEY}, so the next
+   * CLI invocations reuse it until close to expiry.
+   *
+   * @param {string} alias - instance alias, used as the token cache key
+   * @param {string} accessToken - token sent as bearer to the instance
+   * @param {number} expiresAt - expiry, in ms since epoch
+   * @returns {void}
+   */
+  _cacheImsToken(alias, accessToken, expiresAt) {
     this.config.set(`${AUTH_IMS_TOKENS_KEY}.${alias}`, {
       accessToken,
       expiresAt,
@@ -364,7 +459,6 @@ class AccAuth {
     this.logger.info(
       `🔐 Generated a new IMS access token for ${alias} (expires on ${friendlyDate})`,
     );
-    return accessToken;
   }
 
   /**
@@ -419,6 +513,10 @@ class AccAuth {
     if (isBlank(opts.method)) {
       opts.method = await this.prompt.select("Authentication method", [
         {
+          name: "Sign in with Adobe ID in the browser (same as the Client Console)",
+          value: AUTH_METHODS.IMS_BROWSER,
+        },
+        {
           name: `IMS OAuth Server-to-Server (Client Id, Secret)`,
           value: AUTH_METHODS.IMS_SERVER_TO_SERVER,
         },
@@ -470,6 +568,8 @@ class AccAuth {
         } while (jsonParsed === null && attempts < maxAttempts);
         opts.json = jsonParsed;
       }
+    } else if (opts.method === AUTH_METHODS.IMS_BROWSER) {
+      // Nothing to ask: the Adobe ID is entered in the browser on login
     } else {
       if (isBlank(opts.user)) {
         opts.user = await this.prompt.input("Operator username");
@@ -488,20 +588,17 @@ class AccAuth {
 
   /**
    * Builds SDK ConnectionParameters for the given auth method.
-   * Both IMS methods authenticate with a bearer token (pasted for
-   * ImsBearerToken, generated for ImsServerToServer), so they share the same
-   * ofImsBearerToken path.
+   * The IMS methods authenticate with a bearer token (pasted for
+   * ImsBearerToken, generated for ImsServerToServer, signed in for
+   * ImsBrowser), so they share the same ofImsBearerToken path.
    * @param {string} authMethod - one of AUTH_METHODS
    * @param {object} auth - stored instance ({ host, user, password } | { host, ... })
    * @param {object} sdkOptions - acc-js-sdk connection options
-   * @param {string} [bearerToken] - resolved IMS bearer token (both IMS methods)
+   * @param {string} [bearerToken] - resolved IMS bearer token (IMS methods)
    * @returns {ConnectionParameters} the hydrated SDK connection parameters
    */
   _prepareConnectionParameters(authMethod, auth, sdkOptions, bearerToken) {
-    if (
-      authMethod === AUTH_METHODS.IMS_BEARER_TOKEN ||
-      authMethod === AUTH_METHODS.IMS_SERVER_TO_SERVER
-    ) {
+    if (authMethod !== AUTH_METHODS.USER_PASSWORD) {
       // sessionInfo:true is required: without it ofImsBearerToken performs no
       // SOAP logon and getSessionInfo().serverInfo stays empty, which would
       // trip AUTH_LOGIN_SDK_SERVERINFO_EMPTY downstream. Available since SDK
@@ -529,6 +626,9 @@ class AccAuth {
     const authMethod = opts.method || AUTH_METHODS.USER_PASSWORD;
     if (authMethod === AUTH_METHODS.IMS_BEARER_TOKEN) {
       return { host: opts.host, authMethod, token: opts.token };
+    }
+    if (authMethod === AUTH_METHODS.IMS_BROWSER) {
+      return { host: opts.host, authMethod };
     }
     if (authMethod === AUTH_METHODS.IMS_SERVER_TO_SERVER) {
       const instance = {

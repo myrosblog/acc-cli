@@ -197,6 +197,16 @@ describe("BaseCommand", () => {
       );
       cacheDir.removeCallback();
     });
+
+    it("keeps the browser profiles under the oclif cache dir", () => {
+      useMissingCredentialsFile();
+      const cmd = new AuthLogin([], { cacheDir: "/cache" });
+      cmd._logger = makeLogger();
+
+      expect(cmd.auth.browser.profilesDir).to.equal(
+        path.join("/cache", "browser-profile"),
+      );
+    });
   });
 
   describe("spinner", () => {

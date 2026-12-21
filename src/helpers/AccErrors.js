@@ -80,7 +80,7 @@ E(
 );
 E(
   "AUTH_INIT_INVALID_METHOD",
-  "Init failed: unsupported auth method. Expected 'UserPassword', 'ImsBearerToken' or 'ImsServerToServer'.",
+  "Init failed: unsupported auth method. Expected 'ImsBrowser', 'ImsServerToServer', 'ImsBearerToken' or 'UserPassword'.",
 );
 E(
   "AUTH_INIT_JSON_FILE_NOT_FOUND",
@@ -144,8 +144,16 @@ E(
   "Login failed: could not generate an IMS access token (OAuth Server-to-Server). Check the CLIENT_ID/CLIENT_SECRETS/ORG_ID/SCOPES stored in 'acc.auth.instances', or re-run 'acc auth init' with a freshly downloaded --json-file. Cause:",
 );
 E(
+  "AUTH_LOGIN_IMS_SIGNIN_NOT_INTERACTIVE",
+  "Login failed: the Adobe ID sign-in opens the browser and needs an interactive terminal. For CI/CD, use 'acc auth init --method ImsServerToServer'.",
+);
+E(
+  "AUTH_LOGIN_IMS_SIGNIN_FAILED",
+  "Login failed: the sign-in with Adobe ID in the browser did not complete. Cause:",
+);
+E(
   "AUTH_LOGIN_INVALID_METHOD",
-  "Login failed: unknown authMethod. Expected 'UserPassword', 'ImsBearerToken' or 'ImsServerToServer'.",
+  "Login failed: unknown authMethod. Expected 'ImsBrowser', 'ImsServerToServer', 'ImsBearerToken' or 'UserPassword'.",
 );
 // auth decode
 E(

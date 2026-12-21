@@ -49,6 +49,7 @@ import "./unit/services/telemetry/AccTelemetry.spec.js";
 import "./unit/services/telemetry/telemetryWorker.spec.js";
 import "./unit/InstanceCommand.spec.js";
 import "./unit/adapters/ImsAuthAdapter.spec.js";
+import "./unit/adapters/BrowserAdapter.spec.js";
 import "./unit/adapters/PromptAdapter.spec.js";
 import "./unit/commands/auth-init.spec.js";
 import "./unit/commands/auth-login.spec.js";
