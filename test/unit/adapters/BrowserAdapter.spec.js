@@ -84,6 +84,31 @@ describe("BrowserAdapter", () => {
     });
   });
 
+  describe("profileDir", () => {
+    it("should give each instance host its own directory", () => {
+      const adapter = new BrowserAdapter(undefined, "/cache");
+
+      expect(adapter.profileDir(`${HOST}/view/home/`)).to.equal(
+        path.join("/cache", "instance1.campaign.adobe.com"),
+      );
+      expect(
+        adapter.profileDir("https://instance2.campaign.adobe.com"),
+      ).to.equal(path.join("/cache", "instance2.campaign.adobe.com"));
+    });
+
+    it("should encode the port, not allowed in a Windows directory name", () => {
+      const adapter = new BrowserAdapter(undefined, "/cache");
+
+      expect(adapter.profileDir("http://localhost:8081")).to.equal(
+        path.join("/cache", "localhost%3A8081"),
+      );
+    });
+
+    it("should be empty for a temporary profile", () => {
+      expect(new BrowserAdapter().profileDir(HOST)).to.equal("");
+    });
+  });
+
   describe("signIn", () => {
     it("should open the console sign-in page and return the IMS access token", async () => {
       const { load, chromium, context, page } = makePlaywright();
@@ -107,9 +132,13 @@ describe("BrowserAdapter", () => {
       expect(context.close).to.have.been.calledOnce;
     });
 
-    it("should keep the profile of each browser in its own sub-directory, owner only", async () => {
+    it("should keep a profile per instance and browser, owner only", async () => {
       const cacheDir = tmp.dirSync({ unsafeCleanup: true });
       const profilesDir = path.join(cacheDir.name, "browser-profile");
+      const instanceDir = path.join(
+        profilesDir,
+        "instance1.campaign.adobe.com",
+      );
       const { load, chromium, context } = makePlaywright();
       chromium.launchPersistentContext
         .onFirstCall()
@@ -121,15 +150,15 @@ describe("BrowserAdapter", () => {
       await adapter.signIn(HOST);
 
       expect(chromium.launchPersistentContext.firstCall.args[0]).to.equal(
-        path.join(profilesDir, "msedge"),
+        path.join(instanceDir, "msedge"),
       );
       expect(chromium.launchPersistentContext.secondCall.args[0]).to.equal(
-        path.join(profilesDir, "chrome"),
+        path.join(instanceDir, "chrome"),
       );
-      const { mode } = fs.statSync(profilesDir);
       // Windows has no POSIX permissions
       if (process.platform !== "win32") {
-        expect(mode & 0o777).to.equal(0o700);
+        expect(fs.statSync(profilesDir).mode & 0o777).to.equal(0o700);
+        expect(fs.statSync(instanceDir).mode & 0o777).to.equal(0o700);
       }
       cacheDir.removeCallback();
     });

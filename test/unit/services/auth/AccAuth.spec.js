@@ -908,7 +908,13 @@ describe("AccAuth", function () {
 
     // Build a AccAuth wired with a stubbed browser, plus the instance record
     // and (optional) persisted token cache it should read.
-    const makeAuth = ({ browser, tokenCache, interactive = true, record }) => {
+    const makeAuth = ({
+      browser,
+      tokenCache,
+      interactive = true,
+      record,
+      profileDir = "",
+    }) => {
       mockConfig.get
         .withArgs("acc.auth.instances")
         .returns({ me: record || { host, authMethod: "ImsBrowser" } });
@@ -922,7 +928,7 @@ describe("AccAuth", function () {
         mockMakeCache,
         undefined,
         undefined,
-        browser,
+        { profileDir: sinon.stub().returns(profileDir), ...browser },
       );
     };
 
@@ -950,16 +956,14 @@ describe("AccAuth", function () {
     });
 
     it("names the kept browser profile directory", async function () {
-      const browser = {
-        signIn: sinon.stub().resolves(signedInToken),
-        profilesDir: "/cache/browser-profile",
-      };
-      auth = makeAuth({ browser });
+      const browser = { signIn: sinon.stub().resolves(signedInToken) };
+      auth = makeAuth({ browser, profileDir: "/cache/instance1" });
 
       await auth.login({ alias: "me" });
 
+      expect(auth.browser.profileDir).to.have.been.calledWith(host);
       expect(mockLogger.info).to.have.been.calledWith(
-        "📁 Browser profile directory: /cache/browser-profile",
+        "📁 Browser profile directory: /cache/instance1",
       );
     });
 

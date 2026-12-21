@@ -73,7 +73,7 @@ export default class BaseCommand extends Command {
       undefined,
       // Marks each login stage, as InstanceCommand does for the AccInstance* services.
       (text) => this.spinner(text),
-      // One browser profile for all aliases: the Adobe ID session is shared by instances
+      // Keeps the Adobe ID sessions of ImsBrowser, one browser profile per instance host
       new BrowserAdapter(
         undefined,
         path.join(this.config.cacheDir, "browser-profile"),

@@ -198,7 +198,7 @@ describe("BaseCommand", () => {
       cacheDir.removeCallback();
     });
 
-    it("keeps one browser profile for all aliases under the oclif cache dir", () => {
+    it("keeps the browser profiles under the oclif cache dir", () => {
       useMissingCredentialsFile();
       const cmd = new AuthLogin([], { cacheDir: "/cache" });
       cmd._logger = makeLogger();

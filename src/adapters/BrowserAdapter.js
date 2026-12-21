@@ -53,8 +53,10 @@ export function signInUrl(host) {
  * in with. A browser is needed because the IMS client belongs to the instance:
  * IMS only redirects to the instance, not to a local port like aio
  *
- * The browser profile is kept in `profilesDir`, one sub-directory per browser,
- * so the Adobe ID and identity provider sessions are reused by the next sign-in.
+ * The browser profile is kept in `profilesDir`, one sub-directory per instance
+ * and browser, so the next sign-in reuses the Adobe ID and identity provider
+ * sessions. Instances do not share a profile: IMS remembers the organization
+ * chosen at the first sign-in, and would reuse it for an instance of another one.
  *
  * @class BrowserAdapter
  * @since 1.10.0
@@ -72,6 +74,18 @@ class BrowserAdapter {
   }
 
   /**
+   * Directory of the browser profiles kept for an instance.
+   * @param {string} host - URL of the Adobe Campaign instance
+   * @returns {string} the directory, or "" when the profile is temporary
+   */
+  profileDir(host) {
+    // Encoded: Windows does not allow the ":" of a port in a directory name
+    return this.profilesDir
+      ? path.join(this.profilesDir, encodeURIComponent(new URL(host).host))
+      : "";
+  }
+
+  /**
    * Opens `<host>/nms/imslogin.jssp?type=console` in a new browser window,
    * waits for the user to sign in, and closes the window.
    *
@@ -83,11 +97,12 @@ class BrowserAdapter {
    */
   async signIn(host, timeoutMs = SIGN_IN_TIMEOUT_MS) {
     const { chromium } = await this.loadPlaywright();
-    if (this.profilesDir) {
+    const profileDir = this.profileDir(host);
+    if (profileDir) {
       // Owner only: the profile holds the Adobe ID session cookies
-      await fs.mkdir(this.profilesDir, { recursive: true, mode: 0o700 });
+      await fs.mkdir(profileDir, { recursive: true, mode: 0o700 });
     }
-    const context = await launchInstalledBrowser(chromium, this.profilesDir);
+    const context = await launchInstalledBrowser(chromium, profileDir);
     try {
       // A persistent context opens with a blank tab: reuse it
       const page = context.pages()[0] ?? (await context.newPage());
@@ -109,19 +124,19 @@ class BrowserAdapter {
  * Each browser gets its own profile: Edge and Chrome encrypt cookies with
  * different keys, so they cannot share one.
  * @param {object} chromium - the playwright-core chromium launcher
- * @param {string} profilesDir - directory of the kept profiles, or "" for a temporary one
+ * @param {string} profileDir - directory of the profiles kept for the instance, or "" for a temporary one
  * @returns {Promise<object>} the playwright BrowserContext
  * @throws {Error} listing why each browser failed to launch
  */
-async function launchInstalledBrowser(chromium, profilesDir) {
+async function launchInstalledBrowser(chromium, profileDir) {
   const failures = [];
   for (const channel of BROWSER_CHANNELS) {
     const browserName = channel ?? "chromium";
     // Playwright creates a temporary profile for an empty directory
-    const profileDir = profilesDir ? path.join(profilesDir, browserName) : "";
+    const userDataDir = profileDir ? path.join(profileDir, browserName) : "";
     try {
       // eslint-disable-next-line no-await-in-loop -- the first browser that starts is used
-      return await chromium.launchPersistentContext(profileDir, {
+      return await chromium.launchPersistentContext(userDataDir, {
         channel,
         headless: false,
         ignoreDefaultArgs: IGNORED_DEFAULT_ARGS,
