@@ -10,7 +10,7 @@ const { DomUtil } = accSdk;
  */
 class AccInstancePushLog {
   /** @type {Date} */
-  startTime;
+  startTime = new Date();
 
   /** @type {Date} */
   endTime;
@@ -37,7 +37,6 @@ class AccInstancePushLog {
   error;
 
   constructor(schemaConfig) {
-    this.startTime = new Date();
     this.schemaConfig = schemaConfig;
   }
 
@@ -55,13 +54,11 @@ class AccInstancePushLog {
       operation: this.operation,
       keyValues: this.keyValues,
       startTime: this.startTime.toISOString(),
-      endTime: this.endTime ? this.endTime.toISOString() : undefined,
-      durationMs: this.endTime ? this.endTime - this.startTime : undefined,
-      payloadXml: this.payloadXml
-        ? DomUtil.toXMLString(this.payloadXml)
-        : undefined,
+      endTime: this.endTime?.toISOString(),
+      durationMs: this.endTime && this.endTime - this.startTime,
+      payloadXml: this.payloadXml && DomUtil.toXMLString(this.payloadXml),
       distPath: this.distPath,
-      error: this.error ? this.error.message || String(this.error) : undefined,
+      error: this.error && (this.error.message || String(this.error)),
     };
   }
 }

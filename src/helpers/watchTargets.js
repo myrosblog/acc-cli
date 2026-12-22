@@ -50,21 +50,13 @@ export function templateToGlob(template) {
  * @returns {Array<WatchTarget>} Targets with their glob pattern, schema config and xpath
  */
 export function buildWatchTargets(decomposedSchemas) {
-  const watchTargets = [];
-
-  for (const schemaConfig of decomposedSchemas) {
-    for (const [xpath, decomposedFilename] of Object.entries(
-      schemaConfig.decompose,
-    )) {
-      watchTargets.push({
-        pattern: templateToGlob(decomposedFilename),
-        schemaConfig,
-        xpath,
-      });
-    }
-  }
-
-  return watchTargets;
+  return decomposedSchemas.flatMap((schemaConfig) =>
+    Object.entries(schemaConfig.decompose).map(([xpath, template]) => ({
+      pattern: templateToGlob(template),
+      schemaConfig,
+      xpath,
+    })),
+  );
 }
 
 /**

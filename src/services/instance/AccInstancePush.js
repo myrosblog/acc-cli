@@ -186,17 +186,13 @@ class AccInstancePush {
    * @returns {string} Text placed before the step message
    */
   _getSpinnerPrefix(stage) {
-    let prefix = `Push(${chalk.green(this.spinnerFilename)})`;
-    if (stage > 0) {
-      prefix += `>Metadata(xpath: ${chalk.yellow(this.spinnerMetadata)})`;
-    }
-    if (stage > 1) {
-      prefix += this.spinnerKeys
-        ? `>Push(${chalk.blue(this.spinnerKeys)})`
-        : `>Push`;
-    }
-    prefix += ": ";
-    return prefix;
+    const keys = this.spinnerKeys ? `(${chalk.blue(this.spinnerKeys)})` : "";
+    const stages = [
+      `Push(${chalk.green(this.spinnerFilename)})`,
+      `Metadata(xpath: ${chalk.yellow(this.spinnerMetadata)})`,
+      `Push${keys}`,
+    ];
+    return `${stages.slice(0, stage + 1).join(">")}: `;
   }
 
   /**
@@ -235,16 +231,10 @@ class AccInstancePush {
    * @returns {string} Meta file, e.g. cus/myScript.meta.xml
    */
   _getMetaFilePath(decomposedFilePath) {
-    const dir = path.dirname(decomposedFilePath);
-
-    const baseName = path.basename(
-      decomposedFilePath,
-      path.extname(decomposedFilePath),
-    );
-
     // Simplified: the meta file is assumed to share the base name of the
     // decomposed file, rather than follow the filename template of the config
-    return path.join(dir, baseName + ".meta.xml");
+    const { dir, name } = path.parse(decomposedFilePath);
+    return path.join(dir, `${name}.meta.xml`);
   }
 
   /**
