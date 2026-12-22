@@ -9,6 +9,7 @@ const {
   INSTANCE_INFO_SDK_DUMPSTATE_FAILED,
 } = codes;
 // acc
+import AccInstanceService from "./AccInstanceService.js";
 import { withSpinner } from "../../helpers/withSpinner.js";
 
 /**
@@ -16,24 +17,7 @@ import { withSpinner } from "../../helpers/withSpinner.js";
  *
  * @class AccInstanceInfo
  */
-class AccInstanceInfo {
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {Function} spinner factory, injected for unit tests */
-  createSpinner;
-
-  /**
-   * @param {AioLogger} logger - Diagnostics logger
-   * @param {Client} client - Authenticated ACC client
-   * @param {Function} createSpinner - Spinner factory
-   */
-  constructor(logger, client, createSpinner) {
-    this.logger = logger;
-    this.client = client;
-    this.createSpinner = createSpinner;
-  }
-
+class AccInstanceInfo extends AccInstanceService {
   /**
    * Builds the report from four read-only probes: xtk:session#TestCnx
    * (reachability), xtk:session#GetServerTime (clock), xtk:session#GetCnxInfo

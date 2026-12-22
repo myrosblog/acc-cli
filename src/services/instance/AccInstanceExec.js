@@ -1,39 +1,20 @@
 // npm
-import fs from "fs-extra";
 import path from "node:path";
-import chalk from "chalk";
 // sdk
 import accSdk from "@adobe/acc-js-sdk";
 const { DomUtil } = accSdk;
+// acc
+import AccInstanceService from "./AccInstanceService.js";
 import { codes, wrapSdkError } from "../../helpers/AccErrors.js";
 const { INSTANCE_EXEC_FILE_NOT_FOUND, INSTANCE_EXEC_SDK_EVALUATE_FAILED } =
   codes;
-// acc
-import { withSpinner } from "../../helpers/withSpinner.js";
 
 /**
  * Runs server-side JavaScript on an instance (`acc instance exec`).
  *
  * @class AccInstanceExec
  */
-class AccInstanceExec {
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {Function} spinner factory, injected for unit tests */
-  createSpinner;
-
-  /**
-   * @param {AioLogger} logger - Diagnostics logger
-   * @param {Client} client - Authenticated ACC client
-   * @param {Function} createSpinner - Spinner factory
-   */
-  constructor(logger, client, createSpinner) {
-    this.logger = logger;
-    this.client = client;
-    this.createSpinner = createSpinner;
-  }
-
+class AccInstanceExec extends AccInstanceService {
   /**
    * Runs a script with xtk:builder#EvaluateJavaScript. The script returns no
    * value: its output goes through logInfo() or the `context`, echoed back as XML.
@@ -46,28 +27,18 @@ class AccInstanceExec {
    * @throws {INSTANCE_EXEC_FILE_NOT_FOUND|INSTANCE_EXEC_SDK_EVALUATE_FAILED}
    */
   async exec(cliOptions) {
-    const { file, script: inlineScript } = cliOptions;
-
-    let script = inlineScript;
-    if (file) {
-      if (!fs.existsSync(file)) {
-        throw new INSTANCE_EXEC_FILE_NOT_FOUND({ messageValues: [file] });
-      }
-      script = fs.readFileSync(file, "utf8");
-    }
+    const { file } = cliOptions;
+    const script = this.readSource(
+      file,
+      cliOptions.script,
+      INSTANCE_EXEC_FILE_NOT_FOUND,
+    );
     const name = cliOptions.name || (file ? path.basename(file) : "acc-cli");
 
     // EvaluateJavaScript takes a `context` XML param (in/out)
     const contextXml = DomUtil.fromJSON("context", {}, "SimpleJson");
-    const highlightedName = chalk.bgCyan(name);
-    const resultContext = await withSpinner(
-      this.createSpinner,
-      {
-        text: `Executing ${highlightedName} on the server`,
-        succeed: `${highlightedName} executed`,
-        fail: `${highlightedName} failed`,
-      },
-      () => this.adapterEvaluateJavaScript(name, script, contextXml),
+    const resultContext = await this.executeWithSpinner(name, () =>
+      this.adapterEvaluateJavaScript(name, script, contextXml),
     );
 
     const resultXml = DomUtil.toXMLString(resultContext);

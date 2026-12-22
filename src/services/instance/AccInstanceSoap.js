@@ -1,6 +1,7 @@
 // npm
 import chalk from "chalk";
 // acc
+import AccInstanceService from "./AccInstanceService.js";
 import { codes, wrapSdkError } from "../../helpers/AccErrors.js";
 const {
   INSTANCE_SOAP_BAD_ARGS,
@@ -15,24 +16,7 @@ import { extractSoapReturnValues } from "../../helpers/soapResponse.js";
  *
  * @class AccInstanceSoap
  */
-class AccInstanceSoap {
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {Function} spinner factory, injected for unit tests */
-  createSpinner;
-
-  /**
-   * @param {AioLogger} logger - Diagnostics logger
-   * @param {Client} client - Authenticated ACC client
-   * @param {Function} createSpinner - Spinner factory
-   */
-  constructor(logger, client, createSpinner) {
-    this.logger = logger;
-    this.client = client;
-    this.createSpinner = createSpinner;
-  }
-
+class AccInstanceSoap extends AccInstanceService {
   /**
    * Calls a method of any schema through the acc-js-sdk NLWS proxy, for the
    * methods the other `instance` commands do not wrap.
