@@ -8,54 +8,28 @@ const { DomUtil } = accSdk;
  * @class AccInstancePullLog
  */
 class AccInstancePullLog {
-  /**
-   * @type {object}
-   */
-  schemaConfig;
-
-  /**
-   * @type {Date}
-   */
+  /** @type {Date} */
   startTime;
 
-  /**
-   * @type {Date}
-   */
+  /** @type {Date} */
   endTime;
 
-  /**
-   * @type {Array<Element>}
-   */
+  /** @type {Array<Element>} */
   elements;
 
-  /**
-   * Flat array, not nested for the moment
-   * @type {Array<Error>}
-   */
+  /** @type {Array<Error>} flat array, not nested for the moment */
   errors;
 
-  /**
-   * Save request as JSON
-   * @type {object}
-   */
+  /** @type {object} request as JSON */
   queryDef;
 
-  /**
-   * Save request as XML, converted from this.queryDef by DomUtil.fromJSON
-   * @type {Document}
-   */
+  /** @type {Document} request as XML, converted from this.queryDef by DomUtil.fromJSON */
   queryDefXml;
 
-  /**
-   * Filenames-only of the written files
-   * @type {Array<string>}
-   */
+  /** @type {Array<string>} filenames-only of the written files */
   parsedFilenames = [];
 
-  /**
-   * Paths of the written files, relative to the download path
-   * @type {Array<string>}
-   */
+  /** @type {Array<string>} paths of the written files, relative to the download path */
   parsedPaths = [];
 
   constructor(schemaConfig) {

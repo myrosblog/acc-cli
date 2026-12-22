@@ -42,12 +42,6 @@ class AccInstancePull {
    */
   pullLogs = [];
 
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {Function} spinner factory, injected for unit tests */
-  createSpinner;
-
   /**
    * @param {AioLogger} logger - Diagnostics logger
    * @param {Client} client - Authenticated ACC client
@@ -72,12 +66,7 @@ class AccInstancePull {
    * @returns {object} The merged queryDef
    */
   _getQueryDefForSchema(schemaConfig, baseQueryDef) {
-    const configQueryDef = schemaConfig.queryDef ? schemaConfig.queryDef : {};
-
-    return {
-      ...baseQueryDef,
-      ...configQueryDef,
-    };
+    return { ...baseQueryDef, ...schemaConfig.queryDef };
   }
 
   /**
@@ -93,6 +82,7 @@ class AccInstancePull {
 
     for (const [index, schemaConfig] of this.accConfig.schemas.entries()) {
       const { schemaId, filename, queryDef } = schemaConfig;
+      const label = `${filename}: ${chalk.bgCyan(schemaId)}`;
       const pullLogsForThisSchema = [];
       // to report duplicates
       const writtenPaths = new Set();
@@ -109,9 +99,7 @@ class AccInstancePull {
       for (const warning of this.accConfig.queryDefWarnings?.[index] ?? []) {
         this.logger.warn(warning);
       }
-      const spinner = this.createSpinner(
-        `${filename}: ${chalk.bgCyan(schemaId)}`,
-      ).start();
+      const spinner = this.createSpinner(label).start();
       const lineCount = queryDef?.lineCount || this.CONFIG_DEFAULT_LINECOUNT;
       // startLine is 0-based, like the Adobe Campaign console
       let startLine = 0;
@@ -119,7 +107,7 @@ class AccInstancePull {
       let recordsLengthOfThisBatch = 0;
       // one iteration per batch
       do {
-        spinner.text = `${filename}: ${chalk.bgCyan(schemaId)} parsed ${recordsParsedTotal}. Downloading next ${lineCount}`;
+        spinner.text = `${label} parsed ${recordsParsedTotal}. Downloading next ${lineCount}`;
         const pullLog = new AccInstancePullLog(schemaConfig);
         this.pullLogs.push(pullLog);
         pullLogsForThisSchema.push(pullLog);
@@ -155,11 +143,11 @@ class AccInstancePull {
         );
         this.logger.debug(pullLog.toLog());
       } while (recordsLengthOfThisBatch >= lineCount);
-      const errorCount = pullLogsForThisSchema.flatMap((x) => x.errors).length;
-      const errorMsg = errorCount > 0 ? `(⚠️ ${errorCount} errors)` : "";
+      const errors = pullLogsForThisSchema.flatMap((x) => x.errors);
+      const errorMsg = errors.length > 0 ? `(⚠️ ${errors.length} errors)` : "";
       if (overwrittenPaths.length > 0) {
         spinner.warn(
-          `${filename}: ${chalk.bgCyan(schemaId)} ${recordsParsedTotal} parsed, ${writtenPaths.size} files (⚠️ ${overwrittenPaths.length} overwritten) ${errorMsg}`,
+          `${label} ${recordsParsedTotal} parsed, ${writtenPaths.size} files (⚠️ ${overwrittenPaths.length} overwritten) ${errorMsg}`,
         );
         this.logger.warn(
           `⚠️ ${schemaId}: ${overwrittenPaths.length} records were saved to a file already existing in this pull. The pagination order is not stable or the filename template is not unique. Add a unique queryDef.orderBy.node[].expr next to where. Open the logs for details. Run "acc instance template" for examples.`,
@@ -167,14 +155,11 @@ class AccInstancePull {
         this.logger.verbose(`⚠️ Listing overwritten files for ${schemaId}:`);
         this.logger.verbose(overwrittenPaths.join("\n"));
       } else {
-        spinner.succeed(
-          `${filename}: ${chalk.bgCyan(schemaId)} ${recordsParsedTotal} parsed ${errorMsg}`,
-        );
+        spinner.succeed(`${label} ${recordsParsedTotal} parsed ${errorMsg}`);
       }
-      const flatErrors = pullLogsForThisSchema.flatMap((x) => x.errors);
-      if (flatErrors.length > 0) {
+      if (errors.length > 0) {
         this.logger.verbose(`⚠️ Listing errors for ${schemaId}:`);
-        this.logger.verbose(flatErrors.join("\n"));
+        this.logger.verbose(errors.join("\n"));
       }
     }
   }
