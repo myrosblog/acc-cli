@@ -38,25 +38,7 @@ class AccInstancePush {
    */
   static DIST_DIRNAME = "dist";
 
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {Client} */
-  client;
-
-  /** @type {AccConfig} */
-  accConfig;
-
-  /** @type {string} */
-  projectPath;
-
-  /** @type {Function} spinner factory, injected for unit tests */
-  createSpinner;
-
-  /**
-   * Spinner of the file being pushed
-   * @type {object}
-   */
+  /** @type {object} spinner of the file being pushed */
   spinner;
 
   /** @type {string} */
@@ -65,10 +47,7 @@ class AccInstancePush {
   /** @type {string} */
   spinnerMetadata;
 
-  /**
-   * Reconciliation keys of the pushed entity, undefined until resolved
-   * @type {string | undefined}
-   */
+  /** @type {string | undefined} reconciliation keys of the pushed entity, undefined until resolved */
   spinnerKeys;
 
   /**

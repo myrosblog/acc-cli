@@ -25,22 +25,7 @@ class AccInstanceWatch {
    */
   DEFAULT_DEBOUNCE_TIME = 300;
 
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {AccConfig} */
-  accConfig;
-
-  /** @type {string} */
-  watchPath;
-
-  /** @type {AccInstancePush} pushes each changed file */
-  accInstancePush;
-
-  /**
-   * Created by startWatching, closed by stopWatching
-   * @type {object | null}
-   */
+  /** @type {object | null} created by startWatching, closed by stopWatching */
   chokidarWatcher = null;
 
   /**
@@ -50,10 +35,7 @@ class AccInstanceWatch {
    */
   watchTargets = [];
 
-  /**
-   * Whether the watcher is running
-   * @type {boolean}
-   */
+  /** @type {boolean} */
   isRunning = false;
 
   /**
