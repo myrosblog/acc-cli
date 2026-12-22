@@ -2,6 +2,7 @@ import { Flags } from "@oclif/core";
 import InstanceCommand from "../../InstanceCommand.js";
 import AccInstanceWatch from "../../services/instance/AccInstanceWatch.js";
 import AccInstancePush from "../../services/instance/AccInstancePush.js";
+import InstancePush from "./push.js";
 
 /**
  * Command to watch decomposed files and push changes to Adobe Campaign instance.
@@ -30,6 +31,12 @@ export default class InstanceWatch extends InstanceCommand {
       command: "<%= config.bin %> instance watch --alias local --debounce 500",
       description: "Watch decomposed files with a 500ms debounce delay",
     },
+    {
+      command:
+        "<%= config.bin %> instance watch --alias local --operation update",
+      description:
+        "Watch decomposed files, without creating the entities missing on the instance.",
+    },
   ];
 
   static flags = {
@@ -38,6 +45,7 @@ export default class InstanceWatch extends InstanceCommand {
         "Debounce time in milliseconds to wait after file changes before pushing (default: 300)",
       default: 300,
     }),
+    operation: InstancePush.flags.operation,
   };
 
   /**

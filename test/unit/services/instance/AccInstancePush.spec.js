@@ -205,7 +205,7 @@ describe("AccInstancePush", () => {
       const payload = mockClient.NLWS.xml.xtkSession.write.firstCall.args[0];
       const xml = DomUtil.toXMLString(payload.documentElement);
       expect(xml).to.include('xtkschema="xtk:javascript"');
-      expect(xml).to.include('_operation="update"');
+      expect(xml).to.include('_operation="insertOrUpdate"');
       expect(xml).to.include("// updated content");
       // Reconciled on the internal key only
       expect(xml).to.include('_key="@id"');
@@ -220,7 +220,7 @@ describe("AccInstancePush", () => {
       const pushLogSummary = mockLogger.debug.firstCall.args[0];
       expect(pushLogSummary.schemaId).to.equal("xtk:javascript");
       expect(pushLogSummary.filePath).to.equal(join(projectPath, scriptPath));
-      expect(pushLogSummary.operation).to.equal("update");
+      expect(pushLogSummary.operation).to.equal("insertOrUpdate");
       expect(pushLogSummary.payloadXml).to.equal(xml);
       expect(pushLogSummary.error).to.be.undefined;
 
@@ -229,6 +229,40 @@ describe("AccInstancePush", () => {
       expect(pushLogSummary.distPath).to.equal(distPath);
       expect(fs.readFileSync(distPath, "utf8")).to.equal(
         DomUtil.toXMLString(payload),
+      );
+    });
+
+    it("should send the operation as is, without checking it", async () => {
+      const push = new AccInstancePush(
+        mockLogger,
+        mockClient,
+        testConfig,
+        { path: projectPath, operation: "futureOperation" },
+        () => mockSpinner,
+      );
+
+      expect(await push.push(scriptPath)).to.be.true;
+
+      const payload = mockClient.NLWS.xml.xtkSession.write.firstCall.args[0];
+      expect(payload.documentElement.getAttribute("_operation")).to.equal(
+        "futureOperation",
+      );
+      expect(mockLogger.debug.firstCall.args[0].operation).to.equal(
+        "futureOperation",
+      );
+    });
+
+    it("should send the label of the meta file", async () => {
+      fs.outputFileSync(
+        join(projectPath, metaPath),
+        `<javascript id="456" name="integrationTest" namespace="test" label="My &amp; script"><data></data></javascript>`,
+      );
+
+      await accInstancePush.push(scriptPath);
+
+      const payload = mockClient.NLWS.xml.xtkSession.write.firstCall.args[0];
+      expect(payload.documentElement.getAttribute("label")).to.equal(
+        "My & script",
       );
     });
 
@@ -354,7 +388,7 @@ describe("AccInstancePush", () => {
   });
 
   describe("build", () => {
-    it("should build the update payload with the content and the key", () => {
+    it("should build the write payload with the content and the key", () => {
       const { payloadDocument } = accInstancePush.build(
         join(projectPath, "cus", "myScript.js"),
         "data",
@@ -366,7 +400,7 @@ describe("AccInstancePush", () => {
       const xml = DomUtil.toXMLString(payloadDocument);
       expect(payloadDocument.documentElement.tagName).to.equal("javascript");
       expect(xml).to.include('xtkschema="xtk:javascript"');
-      expect(xml).to.include('_operation="update"');
+      expect(xml).to.include('_operation="insertOrUpdate"');
       expect(xml).to.include('_key="@id"');
       expect(xml).to.include('id="456"');
       expect(xml).to.include("<data><![CDATA[// code]]></data>");

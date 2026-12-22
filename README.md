@@ -530,16 +530,18 @@ Push one decomposed file to an Adobe Campaign instance (via SOAP xtk:session#Wri
 
 ```
 USAGE
-  $ acc instance push FILE [-a <value>] [-p <value>] [-c <value>]
+  $ acc instance push FILE [-a <value>] [-p <value>] [-c <value>] [--operation <value>]
 
 ARGUMENTS
   FILE  Decomposed file to push, relative to the current directory, e.g. a .js, .html or .sql file
 
 FLAGS
-  -a, --alias=<value>   Local alias for this instance, e.g. prod, staging, local. Defaults to the alias field of
-                        acc.config.json.
-  -c, --config=<value>  [default: ./acc.config.json] Path to the configuration file.
-  -p, --path=<value>    [default: current working directory] Path where the command should run.
+  -a, --alias=<value>      Local alias for this instance, e.g. prod, staging, local. Defaults to the alias field of
+                           acc.config.json.
+  -c, --config=<value>     [default: ./acc.config.json] Path to the configuration file.
+  -p, --path=<value>       [default: current working directory] Path where the command should run.
+      --operation=<value>  [default: insertOrUpdate] Value of the _operation attribute sent to xtk:session#Write, e.g.
+                           insertOrUpdate, insert, update. Not checked by acc.
 
 DESCRIPTION
   Push one decomposed file to an Adobe Campaign instance (via SOAP xtk:session#Write). Only files with 'decompose'
@@ -553,6 +555,10 @@ EXAMPLES
   Push the HTML source of a delivery to the staging instance.
 
     $ acc instance push "Campaign Management/Deliveries/DM42.html" --alias staging
+
+  Push a JavaScript code only if it already exists on the instance.
+
+    $ acc instance push "Administration/Configuration/JavaScript codes/cus/myScript.js" --operation update
 ```
 
 _See code: [src/commands/instance/push.js](https://github.com/myrosblog/acc-cli/blob/main/src/commands/instance/push.js)_
@@ -696,15 +702,17 @@ Watch decomposed files and push changes to Adobe Campaign instance. Only files w
 
 ```
 USAGE
-  $ acc instance watch [-a <value>] [-p <value>] [-c <value>] [--debounce <value>]
+  $ acc instance watch [-a <value>] [-p <value>] [-c <value>] [--debounce <value>] [--operation <value>]
 
 FLAGS
-  -a, --alias=<value>     Local alias for this instance, e.g. prod, staging, local. Defaults to the alias field of
-                          acc.config.json.
-  -c, --config=<value>    [default: ./acc.config.json] Path to the configuration file.
-  -p, --path=<value>      [default: current working directory] Path where the command should run.
-      --debounce=<value>  [default: 300] Debounce time in milliseconds to wait after file changes before pushing
-                          (default: 300)
+  -a, --alias=<value>      Local alias for this instance, e.g. prod, staging, local. Defaults to the alias field of
+                           acc.config.json.
+  -c, --config=<value>     [default: ./acc.config.json] Path to the configuration file.
+  -p, --path=<value>       [default: current working directory] Path where the command should run.
+      --debounce=<value>   [default: 300] Debounce time in milliseconds to wait after file changes before pushing
+                           (default: 300)
+      --operation=<value>  [default: insertOrUpdate] Value of the _operation attribute sent to xtk:session#Write, e.g.
+                           insertOrUpdate, insert, update. Not checked by acc.
 
 DESCRIPTION
   Watch decomposed files and push changes to Adobe Campaign instance. Only files with 'decompose' configuration in
@@ -722,6 +730,10 @@ EXAMPLES
   Watch decomposed files with a 500ms debounce delay
 
     $ acc instance watch --alias local --debounce 500
+
+  Watch decomposed files, without creating the entities missing on the instance.
+
+    $ acc instance watch --alias local --operation update
 ```
 
 _See code: [src/commands/instance/watch.js](https://github.com/myrosblog/acc-cli/blob/main/src/commands/instance/watch.js)_

@@ -24,7 +24,7 @@ class AccInstancePushLog {
   /** @type {Array<{xpath: string, attributeName: string, value: string}>} reconciliation key written to the payload */
   keyValues;
 
-  /** @type {string} xtk:session#Write operation, e.g. "update" */
+  /** @type {string} xtk:session#Write operation, e.g. "insertOrUpdate" */
   operation;
 
   /** @type {Document} rebuilt entity document sent to the server */

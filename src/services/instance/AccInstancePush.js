@@ -35,6 +35,9 @@ class AccInstancePush {
    */
   static DIST_DIRNAME = "dist";
 
+  /** @type {string} creates the missing entities, as the client console does on save */
+  static DEFAULT_OPERATION = "insertOrUpdate";
+
   /** @type {object} spinner of the file being pushed */
   spinner;
 
@@ -51,7 +54,7 @@ class AccInstancePush {
    * @param {AioLogger} logger - Diagnostics logger
    * @param {Client} client - Authenticated ACC client
    * @param {AccConfig} accConfig - Schemas and their `decompose` config (acc.config.json)
-   * @param {object} cliOptions - Command-line options: `path` (project folder)
+   * @param {object} cliOptions - Command-line options: `path` (project folder), `operation` (xtk:session#Write operation)
    * @param {Function} createSpinner - Spinner factory
    */
   constructor(logger, client, accConfig, cliOptions, createSpinner) {
@@ -59,6 +62,7 @@ class AccInstancePush {
     this.client = client;
     this.accConfig = accConfig;
     this.projectPath = cliOptions.path || process.cwd();
+    this.operation = cliOptions.operation || AccInstancePush.DEFAULT_OPERATION;
     this.createSpinner = createSpinner;
   }
 
@@ -237,8 +241,7 @@ class AccInstancePush {
   }
 
   /**
-   * Writes the rebuilt entity to the instance with xtk:session#Write
-   * (_operation "update").
+   * Writes the rebuilt entity to the instance with xtk:session#Write.
    *
    * @param {string} xpath - xpath key of the decompose config
    * @param {string} currentContent - Content of the changed file
@@ -297,7 +300,7 @@ class AccInstancePush {
         keyValues,
       );
 
-      pushLog.operation = "update";
+      pushLog.operation = this.operation;
       pushLog.payloadXml = payloadDocument;
       pushLog.distPath = distPath;
 
@@ -343,10 +346,10 @@ class AccInstancePush {
       content,
       schema.name,
     );
-    // add update fields
+    // add write fields
     const payload = payloadDocument.documentElement;
     payload.setAttribute("xtkschema", schema.id);
-    payload.setAttribute("_operation", "update");
+    payload.setAttribute("_operation", this.operation);
     payload.setAttribute(
       "_key",
       keyValues.map(({ xpath: keyXpath }) => keyXpath).join(","),

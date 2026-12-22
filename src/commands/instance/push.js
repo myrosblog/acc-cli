@@ -1,4 +1,4 @@
-import { Args } from "@oclif/core";
+import { Args, Flags } from "@oclif/core";
 import fs from "node:fs";
 import path from "node:path";
 import InstanceCommand from "../../InstanceCommand.js";
@@ -29,7 +29,22 @@ export default class InstancePush extends InstanceCommand {
       description:
         "Push the HTML source of a delivery to the staging instance.",
     },
+    {
+      command:
+        '<%= config.bin %> instance push "Administration/Configuration/JavaScript codes/cus/myScript.js" --operation update',
+      description:
+        "Push a JavaScript code only if it already exists on the instance.",
+    },
   ];
+
+  static flags = {
+    // Not checked: the server owns the list, so a new operation works without an update of acc
+    operation: Flags.string({
+      description:
+        "Value of the _operation attribute sent to xtk:session#Write, e.g. insertOrUpdate, insert, update. Not checked by acc.",
+      default: AccInstancePush.DEFAULT_OPERATION,
+    }),
+  };
 
   static args = {
     file: Args.string({

@@ -25,6 +25,26 @@ describe("InstancePush", () => {
     expect(InstancePush.args.file.required).to.be.true;
   });
 
+  it("should insert or update by default", () => {
+    expect(InstancePush.flags.operation.default).to.equal("insertOrUpdate");
+  });
+
+  it("should accept any operation", async () => {
+    const connect = sinon
+      .stub(InstancePush.prototype, "connect")
+      .callsFake(async (flags) => ({
+        client: {},
+        config: { schemas: [] },
+        flags,
+      }));
+    sinon.stub(AccInstancePush.prototype, "push").resolves(true);
+    sinon.stub(InstancePush.prototype, "log");
+
+    await InstancePush.run([scriptPath, "--operation", "futureOperation"]);
+
+    expect(connect.firstCall.args[0].operation).to.equal("futureOperation");
+  });
+
   it("should have examples starting with the binary name", () => {
     for (const example of InstancePush.examples) {
       expect(example.command).to.match(/^<%= config.bin %> instance push /);
