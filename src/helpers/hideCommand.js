@@ -1,9 +1,6 @@
 /**
- * Derives a command that behaves like its parent but is hidden from help and README.
- * Hidden commands stay callable, so scripts that already use them keep working.
- *
- * oclif registers `aliases` as visible even when their command is hidden, so they
- * are moved to `hiddenAliases`.
+ * Derives a hidden command from its parent: absent from the help and README, still callable.
+ * `aliases` move to `hiddenAliases`, because oclif would list them.
  *
  * @param {Function} ParentCommand - oclif command class to hide (typically from a plugin)
  * @returns {Function} Hidden subclass of ParentCommand

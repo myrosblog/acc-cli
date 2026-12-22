@@ -45,14 +45,8 @@ class DomUtilAcc extends DomUtil {
   }
 
   /**
-   * From a start element, get the last element of the xpath.
-   * Examples with <service mode="0"><social category="1"/></service>:
-   * - xpath: "@mode" => returns <service>
-   * - xpath: "social/@category" => returns <social>
-   * Edge cases:
-   * - Does not work with absolute xpath (starting with "/") => will return start element
-   * - Does not work with empty xpath => will return start element
-   * Based on the acc-js-sdk XtkSchemaNode.findNode implementation
+   * Returns the last element of an xpath, without its attribute: "social/@category" => <social>.
+   * An empty or absolute xpath returns the start element.
    * @see https://github.com/adobe/acc-js-sdk/blob/v1.1.61/src/application.js#L834
    * @param {Element} startElement the starting element to traverse from
    * @param {string} xpathStr the xpath string to traverse
@@ -81,19 +75,12 @@ class DomUtilAcc extends DomUtil {
   }
 
   /**
-   * Resolves the element an xpath leads to and, when it ends with an attribute,
-   * that attribute's name. Same limits as findLastElement for absolute xpaths.
-   * Examples with <service mode="0"><social category="1"/></service>:
-   * - "social/@category" => { node: <social>, attributeName: "category" }
-   * - "social" => { node: <social>, attributeName: null }
-   * - "absent/@mode" => { node: null, attributeName: "mode" }
-   * - "" => { node: null, attributeName: null }
+   * Resolves the element an xpath leads to, and the attribute it ends with:
+   * "social/@category" => { node: <social>, attributeName: "category" }.
    *
    * @param {Element} startElement the starting element to traverse from
    * @param {string} xpathStr the xpath string to traverse
-   * @returns {{node: Element|null, attributeName: string|null}} the element the
-   *   xpath leads to (null if an element on the way is missing) and the
-   *   attribute name (null if the xpath does not end with an attribute)
+   * @returns {{node: Element|null, attributeName: string|null}} the element (null if missing or empty xpath) and the attribute (null if none)
    */
   static resolveXPathTarget(startElement, xpathStr) {
     const xpathElements = new XPath(xpathStr).getElements();
@@ -111,10 +98,8 @@ class DomUtilAcc extends DomUtil {
   }
 
   /**
-   * Builds an XML document with the content as CDATA, nesting one element per
-   * xpath chunk under a root named after the schema.
-   * This is the write-side mirror of findLastElement, which walks an existing
-   * document to decompose it.
+   * Builds an XML document with the content as CDATA, nesting one element per xpath chunk
+   * under a root named after the schema. Reverse of findLastElement.
    *
    * @param {string} xpath the xpath from acc.config.json
    * @param {string} currentContent the content of the watched file
@@ -127,17 +112,15 @@ class DomUtilAcc extends DomUtil {
     for (const name of xpath.split("/")) {
       current = current.appendChild(doc.createElement(name));
     }
-    // A CDATA section cannot carry its own terminator, and the DOM throws on it.
-    // Escaping keeps the payload valid for files that legitimately contain "]]>".
+    // "]]>" would close the CDATA section, and the DOM throws on it
     const safeContent = currentContent.replaceAll("]]>", "]]&gt;");
     current.appendChild(doc.createCDATASection(safeContent));
     return doc;
   }
 
   /**
-   * Returns the content to save for a decomposed element: the element itself
-   * as XML when it holds child elements, its text or CDATA value otherwise.
-   * DomUtil.elementValue only reads text nodes, so child elements would be lost.
+   * Returns the content to save for a decomposed element: its XML when it has child elements
+   * (DomUtil.elementValue would lose them), its text or CDATA value otherwise.
    *
    * @param {Element} element the element targeted by the decompose xpath
    * @returns {string} the XML of the element, or its text value

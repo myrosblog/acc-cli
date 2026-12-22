@@ -37,10 +37,8 @@ class AccInstancePullLog {
   }
 
   /**
-   * Build a readable summary of this pull log for auditing/debugging.
-   * DOM elements and the jsdom queryDefXml document are not serializable in a
-   * readable way (jsdom internals), so they are summarized/converted here
-   * instead of being logged raw.
+   * Builds a readable summary of the log. DOM elements and documents cannot be printed as is
+   * (jsdom internals), so they are converted.
    * @returns {object} readable summary, safe to pass to logger.debug()
    */
   toLog() {

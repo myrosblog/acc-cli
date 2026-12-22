@@ -20,8 +20,7 @@ function getKeyValues(key, rootElement) {
       keyXpath,
     );
 
-    // A key on an element rather than an attribute cannot be written as an
-    // attribute of the payload, so the whole key is unusable
+    // The key is on an element: it cannot be written as an attribute of the payload
     if (!node || attributeName === null) {
       return null;
     }
@@ -38,9 +37,8 @@ function getKeyValues(key, rootElement) {
 }
 
 /**
- * Picks the key to reconcile the entity on, and reads its values from the meta
- * document. The key is the schema's first one, internal before external, as
- * the SDK itself resolves it.
+ * Picks the key to reconcile the entity on, with its values from the meta document:
+ * the first of the schema, internal before external, as the SDK does.
  *
  * @param {XtkSchema} schema - The schema of the entity, from the SDK
  * @param {Element} rootElement - Root element of the meta document
@@ -62,10 +60,7 @@ export function getWriteKey(schema, rootElement) {
 }
 
 /**
- * Formats key values for display. The SDK has no equivalent: its toString()
- * dumps the schema tree and ignores keys.
- *
- * To explore: sdk.XtkCaster.asString => "xtk:sql|4521" "xtk:javascript|New|cus"
+ * Formats key values for display: the toString() of the SDK dumps the schema tree.
  *
  * @param {Array<{attributeName: string, value: string}>} keyValues - Name and value of each key attribute
  * @returns {string} "DM123" for a single field, "cus:New" for name + namespace, "a, b" otherwise

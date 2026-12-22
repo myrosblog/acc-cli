@@ -41,9 +41,8 @@ class AccInstancePushLog {
   }
 
   /**
-   * Build a readable summary of this push log for auditing/debugging.
-   * The jsdom payloadXml document is not serializable in a readable way
-   * (jsdom internals), so it is stringified here instead of being logged raw.
+   * Builds a readable summary of the log. The payloadXml document cannot be printed as is
+   * (jsdom internals), so it is converted to a string.
    * @returns {object} readable summary, safe to pass to logger.debug()
    */
   toLog() {

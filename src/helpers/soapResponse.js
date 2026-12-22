@@ -2,9 +2,8 @@ import accSdk from "@adobe/acc-js-sdk";
 const { DomUtil } = accSdk;
 
 /**
- * Reads the return values of a SOAP response as sent, skipping the SDK casts
- * (xsd:dateTime to Date, ...) that can alter them. One line per value: the XML
- * of the child element for ns:Element and ns:Document, the text for scalars.
+ * Reads the return values of a SOAP response as sent, without the SDK casts (xsd:dateTime to Date).
+ * One line per value: XML for ns:Element and ns:Document, text for scalars.
  *
  * @param {string} responseXml the SOAP envelope received from the server
  * @param {string} methodName the called method, e.g. "GetServerTime"
