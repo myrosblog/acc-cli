@@ -35,6 +35,12 @@ export default class InstancePush extends InstanceCommand {
       description:
         "Push a JavaScript code only if it already exists on the instance.",
     },
+    {
+      command:
+        '<%= config.bin %> instance push "Administration/Configuration/JavaScript codes/cus/myScript.js" --force',
+      description:
+        "Push a JavaScript code even if it was changed on the instance since the last pull.",
+    },
   ];
 
   static flags = {
@@ -43,6 +49,11 @@ export default class InstancePush extends InstanceCommand {
       description:
         "Value of the _operation attribute sent to xtk:session#Write, e.g. insertOrUpdate, insert, update. Not checked by acc.",
       default: AccInstancePush.DEFAULT_OPERATION,
+    }),
+    force: Flags.boolean({
+      description:
+        "Overwrite an entity changed on the instance since the last pull. Without it, the push stops when the md5 of the meta file differs from the instance. Entities without md5 (e.g. deliveries) are never checked.",
+      default: false,
     }),
   };
 

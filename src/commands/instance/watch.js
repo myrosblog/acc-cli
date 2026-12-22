@@ -46,6 +46,7 @@ export default class InstanceWatch extends InstanceCommand {
       default: 300,
     }),
     operation: InstancePush.flags.operation,
+    force: InstancePush.flags.force,
   };
 
   /**

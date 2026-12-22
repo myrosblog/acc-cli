@@ -29,6 +29,10 @@ describe("InstancePush", () => {
     expect(InstancePush.flags.operation.default).to.equal("insertOrUpdate");
   });
 
+  it("should check conflicts by default", () => {
+    expect(InstancePush.flags.force.default).to.be.false;
+  });
+
   it("should accept any operation", async () => {
     const connect = sinon
       .stub(InstancePush.prototype, "connect")

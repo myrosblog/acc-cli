@@ -39,6 +39,10 @@ describe("InstanceWatch", () => {
     expect(InstanceWatch.flags.operation.default).to.equal("insertOrUpdate");
   });
 
+  it("should check conflicts by default", () => {
+    expect(InstanceWatch.flags.force.default).to.be.false;
+  });
+
   it("should run and start watching", async () => {
     const argv = ["--alias", "test"];
 

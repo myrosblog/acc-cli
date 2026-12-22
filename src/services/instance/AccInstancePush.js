@@ -19,6 +19,7 @@ const {
   INSTANCE_PUSH_FILE_NOT_IN_SCOPE,
   INSTANCE_PUSH_META_FILE_MISSING,
   INSTANCE_PUSH_SCHEMA_NOT_FOUND,
+  INSTANCE_PUSH_CONFLICT,
   INSTANCE_PUSH_FAILED,
 } = codes;
 
@@ -54,7 +55,7 @@ class AccInstancePush {
    * @param {AioLogger} logger - Diagnostics logger
    * @param {Client} client - Authenticated ACC client
    * @param {AccConfig} accConfig - Schemas and their `decompose` config (acc.config.json)
-   * @param {object} cliOptions - Command-line options: `path` (project folder), `operation` (xtk:session#Write operation)
+   * @param {object} cliOptions - Command-line options: `path` (project folder), `operation` (xtk:session#Write operation), `force` (skip the md5 check)
    * @param {Function} createSpinner - Spinner factory
    */
   constructor(logger, client, accConfig, cliOptions, createSpinner) {
@@ -63,6 +64,7 @@ class AccInstancePush {
     this.accConfig = accConfig;
     this.projectPath = cliOptions.path || process.cwd();
     this.operation = cliOptions.operation || AccInstancePush.DEFAULT_OPERATION;
+    this.force = !!cliOptions.force;
     this.createSpinner = createSpinner;
   }
 
@@ -249,6 +251,7 @@ class AccInstancePush {
    * @param {object} schemaConfig - Schema entry of acc.config.json
    * @param {string} filePath - Absolute path of the changed file, mirrored in dist and logged for auditing
    * @returns {Promise<boolean>} true when pushed, false when skipped (XML element)
+   * @throws {INSTANCE_PUSH_CONFLICT} If the entity was changed on the instance since the last pull
    * @throws {INSTANCE_PUSH_FAILED} If the write fails
    */
   async _pushEntityToServer(
@@ -290,6 +293,22 @@ class AccInstancePush {
         return false;
       }
 
+      const metaMd5 = rootElement.getAttribute("md5");
+      if (metaMd5) {
+        this.spinner.text = this._getSpinnerPrefix(2) + `Reading the instance`;
+        const serverEntity = await this._readEntity(
+          schemaId,
+          keyValues,
+          "@md5",
+        );
+        pushLog.metaMd5 = metaMd5;
+        pushLog.serverMd5 = serverEntity?.getAttribute("md5");
+        if (serverEntity) {
+          this._checkConflict(metaMd5, pushLog.serverMd5);
+        }
+      }
+      const serverLabel = await this._readLabel(schema, keyValues);
+
       this.spinner.text = this._getSpinnerPrefix(2) + `Writing to the instance`;
 
       const { payloadDocument, distPath } = this.build(
@@ -298,7 +317,7 @@ class AccInstancePush {
         currentContent,
         schema,
         keyValues,
-        rootElement.getAttribute("label"),
+        serverLabel,
       );
 
       pushLog.operation = this.operation;
@@ -306,6 +325,14 @@ class AccInstancePush {
       pushLog.distPath = distPath;
 
       await this.adapterWrite(payloadDocument);
+      if (metaMd5) {
+        await this._refreshMetaMd5(
+          schemaId,
+          keyValues,
+          metadataDocument,
+          filePath,
+        );
+      }
       return true;
     } catch (err) {
       this.logger.verbose(`  Push failed: ${err.message || String(err)}`);
@@ -324,6 +351,98 @@ class AccInstancePush {
   }
 
   /**
+   * Stops the push of an entity changed on the instance, unless `--force` is set.
+   * The server does not check the md5 itself on write.
+   *
+   * @param {string} metaMd5 - md5 of the meta file
+   * @param {string} serverMd5 - md5 on the instance
+   * @throws {INSTANCE_PUSH_CONFLICT} If they differ, without `--force`
+   */
+  _checkConflict(metaMd5, serverMd5) {
+    if (metaMd5 === serverMd5) {
+      return;
+    }
+    const conflict = new INSTANCE_PUSH_CONFLICT({
+      messageValues: [this.spinnerKeys, metaMd5, serverMd5 || "none"],
+    });
+    if (!this.force) {
+      throw conflict;
+    }
+    this.logger.warn(`Overwriting with --force: ${conflict.message}`);
+  }
+
+  /**
+   * Saves the md5 computed by the server in the meta file, so that the next push is not a conflict.
+   * A failure is only a warning: the entity is already written.
+   *
+   * @param {string} schemaId - Queried schema, e.g. xtk:javascript
+   * @param {Array<{xpath: string, attributeName: string, value: string}>} keyValues - Reconciliation key values
+   * @param {Document} metadataDocument - Meta document of the entity
+   * @param {string} filePath - Absolute path of the pushed file
+   */
+  async _refreshMetaMd5(schemaId, keyValues, metadataDocument, filePath) {
+    try {
+      const entity = await this._readEntity(schemaId, keyValues, "@md5");
+      const md5 = entity?.getAttribute("md5");
+      // Absent after an operation such as "delete"
+      if (!md5) {
+        return;
+      }
+      metadataDocument.documentElement.setAttribute("md5", md5);
+      fs.writeFileSync(
+        this._getMetaFilePath(filePath),
+        DomUtil.toXMLString(metadataDocument),
+      );
+    } catch (err) {
+      this.logger.warn(
+        `${this.spinnerKeys} was pushed, but the md5 of its meta file was not updated: the next push may report a conflict. ${err.message}`,
+      );
+    }
+  }
+
+  /**
+   * Reads the label of an entity on the instance, to send it back with the write:
+   * without it, insertOrUpdate resets the label to the name of the entity.
+   *
+   * @param {XtkSchema} schema - Schema of the entity, from the SDK
+   * @param {Array<{xpath: string, attributeName: string, value: string}>} keyValues - Reconciliation key values
+   * @returns {Promise<string | null | undefined>} The label, empty when the entity is absent or its schema has no label
+   */
+  async _readLabel(schema, keyValues) {
+    if (!(await schema.root.findNode("@label"))) {
+      return null;
+    }
+    const entity = await this._readEntity(schema.id, keyValues, "@label");
+    return entity?.getAttribute("label");
+  }
+
+  /**
+   * Reads one attribute of an entity on the instance. The query fails if the schema does not have it.
+   * One per query: the server leaves @label out when @md5 is selected with it.
+   *
+   * @param {string} schemaId - Queried schema, e.g. xtk:javascript
+   * @param {Array<{xpath: string, attributeName: string, value: string}>} keyValues - Reconciliation key values
+   * @param {string} attributeXpath - "@md5" or "@label"
+   * @returns {Promise<Element | null>} The entity, or null when it is absent
+   */
+  async _readEntity(schemaId, keyValues, attributeXpath) {
+    const queryDef = {
+      schema: schemaId,
+      operation: "select",
+      select: { node: [{ expr: attributeXpath }] },
+      where: {
+        condition: keyValues.map(({ xpath, value }) => ({
+          expr: `${accSdk.expandXPath(xpath)} = ${accSdk.escapeXtk(value)}`,
+        })),
+      },
+    };
+    const collection = await this.adapterQuery(
+      DomUtil.fromJSON("queryDef", queryDef, "SimpleJson"),
+    );
+    return DomUtil.getFirstChildElement(collection);
+  }
+
+  /**
    * Builds the xtk:session#Write payload of a decomposed file: the content as
    * CDATA at the xpath, with the reconciliation key, then writes it to `dist`.
    *
@@ -332,7 +451,7 @@ class AccInstancePush {
    * @param {string} content - Content of the decomposed file
    * @param {XtkSchema} schema - Schema of the entity, from the SDK
    * @param {Array<{xpath: string, attributeName: string, value: string}>} keyValues - Reconciliation key values
-   * @param {string | null} [label] - Label of the meta document, so that a created entity has one
+   * @param {string | null} [label] - Label on the instance, left to the server when the entity is created
    * @returns {{payloadDocument: Document, distPath: string}} The payload and the file it was written to, e.g. <project>/dist/cus/myScript.js.xml
    */
   build(filePath, xpath, content, schema, keyValues, label) {
@@ -382,6 +501,23 @@ class AccInstancePush {
   async _isElementOnly(schema, xpath) {
     const node = await schema.root.findNode(xpath);
     return !!node?.isElementOnly;
+  }
+
+  /**
+   * Wraps xtk:queryDef#ExecuteQuery, to mock it in tests and wrap SDK errors.
+   *
+   * @param {Document} queryDefXml - Built with DomUtil.fromJSON
+   * @returns {Promise<Element>} The result collection, one child per entity
+   * @throws {CampaignException}
+   */
+  async adapterQuery(queryDefXml) {
+    try {
+      return await this.client.NLWS.xml.xtkQueryDef
+        .create(queryDefXml)
+        .executeQuery();
+    } catch (err) {
+      throw wrapSdkError(err, INSTANCE_PUSH_FAILED);
+    }
   }
 
   /**

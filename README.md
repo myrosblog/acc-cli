@@ -530,7 +530,7 @@ Push one decomposed file to an Adobe Campaign instance (via SOAP xtk:session#Wri
 
 ```
 USAGE
-  $ acc instance push FILE [-a <value>] [-p <value>] [-c <value>] [--operation <value>]
+  $ acc instance push FILE [-a <value>] [-p <value>] [-c <value>] [--operation <value>] [--force]
 
 ARGUMENTS
   FILE  Decomposed file to push, relative to the current directory, e.g. a .js, .html or .sql file
@@ -540,6 +540,9 @@ FLAGS
                            acc.config.json.
   -c, --config=<value>     [default: ./acc.config.json] Path to the configuration file.
   -p, --path=<value>       [default: current working directory] Path where the command should run.
+      --force              Overwrite an entity changed on the instance since the last pull. Without it, the push stops
+                           when the md5 of the meta file differs from the instance. Entities without md5 (e.g.
+                           deliveries) are never checked.
       --operation=<value>  [default: insertOrUpdate] Value of the _operation attribute sent to xtk:session#Write, e.g.
                            insertOrUpdate, insert, update. Not checked by acc.
 
@@ -559,6 +562,10 @@ EXAMPLES
   Push a JavaScript code only if it already exists on the instance.
 
     $ acc instance push "Administration/Configuration/JavaScript codes/cus/myScript.js" --operation update
+
+  Push a JavaScript code even if it was changed on the instance since the last pull.
+
+    $ acc instance push "Administration/Configuration/JavaScript codes/cus/myScript.js" --force
 ```
 
 _See code: [src/commands/instance/push.js](https://github.com/myrosblog/acc-cli/blob/main/src/commands/instance/push.js)_
@@ -702,7 +709,7 @@ Watch decomposed files and push changes to Adobe Campaign instance. Only files w
 
 ```
 USAGE
-  $ acc instance watch [-a <value>] [-p <value>] [-c <value>] [--debounce <value>] [--operation <value>]
+  $ acc instance watch [-a <value>] [-p <value>] [-c <value>] [--debounce <value>] [--operation <value>] [--force]
 
 FLAGS
   -a, --alias=<value>      Local alias for this instance, e.g. prod, staging, local. Defaults to the alias field of
@@ -711,6 +718,9 @@ FLAGS
   -p, --path=<value>       [default: current working directory] Path where the command should run.
       --debounce=<value>   [default: 300] Debounce time in milliseconds to wait after file changes before pushing
                            (default: 300)
+      --force              Overwrite an entity changed on the instance since the last pull. Without it, the push stops
+                           when the md5 of the meta file differs from the instance. Entities without md5 (e.g.
+                           deliveries) are never checked.
       --operation=<value>  [default: insertOrUpdate] Value of the _operation attribute sent to xtk:session#Write, e.g.
                            insertOrUpdate, insert, update. Not checked by acc.
 
