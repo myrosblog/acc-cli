@@ -32,7 +32,7 @@ import BrowserAdapter, { signInUrl } from "../../adapters/BrowserAdapter.js";
 import soapLogObserver from "../../helpers/soapLogObserver.js";
 import { decodeJwt, summarizeExpiry } from "../../helpers/jwt.js";
 import { createNoopSpinner, withSpinner } from "../../helpers/withSpinner.js";
-import { isBlank, loadS2SJsonFile } from "../../helpers/s2sCredentials.js";
+import { loadS2SJsonFile } from "../../helpers/s2sCredentials.js";
 import {
   AUTH_CURRENT_ALIAS_KEY,
   AUTH_IMS_TOKENS_KEY,
@@ -216,45 +216,12 @@ class AccAuth {
     // Legacy instances stored before IMS support have no authMethod and are
     // UserPassword by definition, so default keeps them working untouched.
     const authMethod = auth.authMethod || AUTH_METHODS.USER_PASSWORD;
-    const { host, user, token } = auth;
-    // The bearer token handed to the SDK. For ImsBearerToken it is the token the
-    // user stored; for ImsServerToServer it is generated (and cached) on the fly.
-    let bearerToken;
-    if (authMethod === AUTH_METHODS.USER_PASSWORD) {
-      if (!host || !user || !auth.password) {
-        throw new AUTH_LOGIN_ALIAS_INVALID();
-      }
-      this.logger.info(`↔️ Connecting ${user}@${host}...`);
-    } else if (authMethod === AUTH_METHODS.IMS_BEARER_TOKEN) {
-      if (!host) {
-        throw new AUTH_LOGIN_ALIAS_INVALID();
-      }
-      if (!token) {
-        throw new AUTH_LOGIN_TOKEN_MISSING();
-      }
-      this.logger.info(`↔️ Connecting to ${host} via IMS bearer token...`);
-      bearerToken = token;
-    } else if (authMethod === AUTH_METHODS.IMS_SERVER_TO_SERVER) {
-      if (!host || !auth.json) {
-        throw new AUTH_LOGIN_IMS_CREDENTIALS_MISSING();
-      }
-      this.logger.info(`↔️ Connecting to ${host} via IMS server-to-server...`);
-      bearerToken = await withSpinner(
-        this.createSpinner,
-        { text: "IMS access token" },
-        () => this._resolveImsToken(cliOptions.alias, auth),
-      );
-    } else if (authMethod === AUTH_METHODS.IMS_BROWSER) {
-      if (!host) {
-        throw new AUTH_LOGIN_ALIAS_INVALID();
-      }
-      this.logger.info(
-        `↔️ Connecting to ${signInUrl(host)} via Adobe ID in the browser...`,
-      );
-      bearerToken = await this._resolveImsBrowserToken(cliOptions.alias, host);
-    } else {
-      throw new AUTH_LOGIN_INVALID_METHOD();
-    }
+    const { host } = auth;
+    const bearerToken = await this._resolveBearerToken(
+      cliOptions.alias,
+      auth,
+      authMethod,
+    );
     const sdkOptions = _sdkOptions || {};
     this.logger.verbose(`Using sdkOptions ${JSON.stringify(sdkOptions)}`);
     try {
@@ -311,6 +278,60 @@ class AccAuth {
     // client through every command.
     this.client = client;
     return client;
+  }
+
+  /**
+   * Checks the stored credentials and resolves the bearer token handed to the
+   * SDK: stored by the user (ImsBearerToken), or generated and cached
+   * (ImsServerToServer, ImsBrowser).
+   *
+   * @param {string} alias - instance alias, used as the token cache key
+   * @param {object} auth - stored instance
+   * @param {string} authMethod - one of AUTH_METHODS
+   * @returns {Promise<string|undefined>} the token, undefined for UserPassword
+   * @throws {AUTH_LOGIN_ALIAS_INVALID|AUTH_LOGIN_TOKEN_MISSING|AUTH_LOGIN_IMS_CREDENTIALS_MISSING|AUTH_LOGIN_INVALID_METHOD}
+   */
+  async _resolveBearerToken(alias, auth, authMethod) {
+    const { host, user, password, token, json } = auth;
+    switch (authMethod) {
+      case AUTH_METHODS.USER_PASSWORD:
+        if (!host || !user || !password) {
+          throw new AUTH_LOGIN_ALIAS_INVALID();
+        }
+        this.logger.info(`↔️ Connecting ${user}@${host}...`);
+        return undefined;
+      case AUTH_METHODS.IMS_BEARER_TOKEN:
+        if (!host) {
+          throw new AUTH_LOGIN_ALIAS_INVALID();
+        }
+        if (!token) {
+          throw new AUTH_LOGIN_TOKEN_MISSING();
+        }
+        this.logger.info(`↔️ Connecting to ${host} via IMS bearer token...`);
+        return token;
+      case AUTH_METHODS.IMS_SERVER_TO_SERVER:
+        if (!host || !json) {
+          throw new AUTH_LOGIN_IMS_CREDENTIALS_MISSING();
+        }
+        this.logger.info(
+          `↔️ Connecting to ${host} via IMS server-to-server...`,
+        );
+        return withSpinner(
+          this.createSpinner,
+          { text: "IMS access token" },
+          () => this._resolveImsToken(alias, auth),
+        );
+      case AUTH_METHODS.IMS_BROWSER:
+        if (!host) {
+          throw new AUTH_LOGIN_ALIAS_INVALID();
+        }
+        this.logger.info(
+          `↔️ Connecting to ${signInUrl(host)} via Adobe ID in the browser...`,
+        );
+        return this._resolveImsBrowserToken(alias, host);
+      default:
+        throw new AUTH_LOGIN_INVALID_METHOD();
+    }
   }
 
   /**
@@ -408,8 +429,7 @@ class AccAuth {
   _readCachedImsToken(alias) {
     // A generous margin avoids handing out a token that expires mid-session.
     const SAFETY_MARGIN_MS = 10 * 60 * 1000;
-    const cache = this.config.get(AUTH_IMS_TOKENS_KEY) || {};
-    const cached = cache[alias];
+    const cached = this.config.get(AUTH_IMS_TOKENS_KEY)?.[alias];
     if (!cached) {
       return undefined;
     }
@@ -493,85 +513,75 @@ class AccAuth {
     // Prompt order follows the natural "where → how → who → secret → local
     // label" flow: connection target first, then the auth method, then the
     // method-specific identity/secret, and finally the local alias.
-    if (isBlank(opts.host)) {
-      opts.host = await this.prompt.input(
-        `Adobe Campaign instance (e.g. ${EXAMPLE_INSTANCE})`,
-      );
-    }
-    if (isBlank(opts.method)) {
-      opts.method = await this.prompt.select("Authentication method", [
-        {
-          name: "Sign in with Adobe ID in the browser (same as the Client Console)",
-          value: AUTH_METHODS.IMS_BROWSER,
-        },
-        {
-          name: `IMS OAuth Server-to-Server (Client Id, Secret)`,
-          value: AUTH_METHODS.IMS_SERVER_TO_SERVER,
-        },
-        {
-          name: "IMS Access token (eyJhbG...)",
-          value: AUTH_METHODS.IMS_BEARER_TOKEN,
-        },
-        {
-          name: "Operator (User, password)",
-          value: AUTH_METHODS.USER_PASSWORD,
-        },
-      ]);
-    }
+    opts.host ||= await this.prompt.input(
+      `Adobe Campaign instance (e.g. ${EXAMPLE_INSTANCE})`,
+    );
+    opts.method ||= await this.prompt.select("Authentication method", [
+      {
+        name: "Sign in with Adobe ID in the browser (same as the Client Console)",
+        value: AUTH_METHODS.IMS_BROWSER,
+      },
+      {
+        name: `IMS OAuth Server-to-Server (Client Id, Secret)`,
+        value: AUTH_METHODS.IMS_SERVER_TO_SERVER,
+      },
+      {
+        name: "IMS Access token (eyJhbG...)",
+        value: AUTH_METHODS.IMS_BEARER_TOKEN,
+      },
+      {
+        name: "Operator (User, password)",
+        value: AUTH_METHODS.USER_PASSWORD,
+      },
+    ]);
     if (opts.method === AUTH_METHODS.IMS_BEARER_TOKEN) {
-      if (isBlank(opts.token)) {
-        opts.token = await this.prompt.password(
-          "IMS access token (JWT, starts with 'eyJ…')",
-        );
-      }
-    } else if (opts.method === AUTH_METHODS.IMS_SERVER_TO_SERVER) {
-      if (isBlank(opts.json)) {
-        // Two ways in: point at the file downloaded from the Developer Console
-        // (the common case, and the only one --json-file supports), or paste
-        // the JSON. An empty answer picks the paste flow.
-        const maxAttempts = 10;
-        let attempts = 0;
-        let jsonParsed = null;
-        do {
-          const filePath = await this.prompt.input(
-            "Path to the OAuth Server-to-Server JSON downloaded from the Developer Console (leave empty to paste it instead)",
-          );
-          if (isBlank(filePath)) {
-            const jsonString = await this.prompt.input(
-              `IMS OAuth Server-to-Server JSON (starts with {"ORG_ID":...})`,
-            );
-            try {
-              jsonParsed = JSON.parse(jsonString);
-            } catch (e) {
-              this.logger.error("Invalid JSON provided: " + e.message);
-            }
-          } else {
-            try {
-              jsonParsed = loadS2SJsonFile(filePath.trim());
-            } catch (e) {
-              this.logger.error(e.message);
-            }
-          }
-          attempts++;
-        } while (jsonParsed === null && attempts < maxAttempts);
-        opts.json = jsonParsed;
-      }
-    } else if (opts.method === AUTH_METHODS.IMS_BROWSER) {
-      // Nothing to ask: the Adobe ID is entered in the browser on login
-    } else {
-      if (isBlank(opts.user)) {
-        opts.user = await this.prompt.input("Operator username");
-      }
-      if (isBlank(opts.pass)) {
-        opts.pass = await this.prompt.password("Operator password");
-      }
-    }
-    if (isBlank(opts.alias)) {
-      opts.alias = await this.prompt.input(
-        "Local alias for this instance (e.g. prod, staging, local)",
+      opts.token ||= await this.prompt.password(
+        "IMS access token (JWT, starts with 'eyJ…')",
       );
+    } else if (opts.method === AUTH_METHODS.IMS_SERVER_TO_SERVER) {
+      opts.json ||= await this._promptS2SCredential();
+    } else if (opts.method !== AUTH_METHODS.IMS_BROWSER) {
+      // ImsBrowser has nothing to ask: the Adobe ID is entered in the browser on login
+      opts.user ||= await this.prompt.input("Operator username");
+      opts.pass ||= await this.prompt.password("Operator password");
     }
+    opts.alias ||= await this.prompt.input(
+      "Local alias for this instance (e.g. prod, staging, local)",
+    );
     return opts;
+  }
+
+  /**
+   * Asks for the OAuth Server-to-Server credential, up to 10 times: the path of
+   * the file downloaded from the Developer Console (the common case, and the
+   * only one --json-file supports), or the pasted JSON when the path is empty.
+   *
+   * @returns {Promise<object|null>} the credential, or null when every attempt failed
+   */
+  async _promptS2SCredential() {
+    let credential = null;
+    for (let attempt = 0; credential === null && attempt < 10; attempt++) {
+      const filePath = await this.prompt.input(
+        "Path to the OAuth Server-to-Server JSON downloaded from the Developer Console (leave empty to paste it instead)",
+      );
+      if (filePath) {
+        try {
+          credential = loadS2SJsonFile(filePath.trim());
+        } catch (e) {
+          this.logger.error(e.message);
+        }
+        continue;
+      }
+      const jsonString = await this.prompt.input(
+        `IMS OAuth Server-to-Server JSON (starts with {"ORG_ID":...})`,
+      );
+      try {
+        credential = JSON.parse(jsonString);
+      } catch (e) {
+        this.logger.error("Invalid JSON provided: " + e.message);
+      }
+    }
+    return credential;
   }
 
   /**
@@ -612,33 +622,24 @@ class AccAuth {
    */
   _buildStoredInstance(opts) {
     const authMethod = opts.method || AUTH_METHODS.USER_PASSWORD;
-    if (authMethod === AUTH_METHODS.IMS_BEARER_TOKEN) {
-      return { host: opts.host, authMethod, token: opts.token };
+    const instance = { host: opts.host, authMethod };
+    switch (authMethod) {
+      case AUTH_METHODS.IMS_BROWSER:
+        return instance;
+      case AUTH_METHODS.IMS_BEARER_TOKEN:
+        return { ...instance, token: opts.token };
+      case AUTH_METHODS.IMS_SERVER_TO_SERVER:
+        return {
+          ...instance,
+          json: opts.json,
+          // Optional IMS environment override (prod|stage); default is prod.
+          ...(opts.imsEnv && { imsEnv: opts.imsEnv }),
+        };
+      case AUTH_METHODS.USER_PASSWORD:
+        return { ...instance, user: opts.user, password: opts.pass };
+      default:
+        throw new AUTH_INIT_INVALID_METHOD();
     }
-    if (authMethod === AUTH_METHODS.IMS_BROWSER) {
-      return { host: opts.host, authMethod };
-    }
-    if (authMethod === AUTH_METHODS.IMS_SERVER_TO_SERVER) {
-      const instance = {
-        host: opts.host,
-        authMethod,
-        json: opts.json,
-      };
-      // Optional IMS environment override (prod|stage); default is prod.
-      if (opts.imsEnv) {
-        instance.imsEnv = opts.imsEnv;
-      }
-      return instance;
-    }
-    if (authMethod === AUTH_METHODS.USER_PASSWORD) {
-      return {
-        host: opts.host,
-        authMethod,
-        user: opts.user,
-        password: opts.pass,
-      };
-    }
-    throw new AUTH_INIT_INVALID_METHOD();
   }
 }
 

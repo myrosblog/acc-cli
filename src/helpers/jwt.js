@@ -70,12 +70,16 @@ function decodeSegment(segment, label) {
 export function summarizeExpiry(payload, now = Date.now()) {
   const p = payload || {};
   const issuedAtMs = toIssuedAtMs(p);
+  const issuedAt = issuedAtMs === null ? null : new Date(issuedAtMs);
   const expiresAtMs = toExpiresAtMs(p);
+  if (expiresAtMs === null) {
+    return { issuedAt, expiresAt: null, isExpired: null, expiresInMs: null };
+  }
   return {
-    issuedAt: issuedAtMs === null ? null : new Date(issuedAtMs),
-    expiresAt: expiresAtMs === null ? null : new Date(expiresAtMs),
-    isExpired: expiresAtMs === null ? null : expiresAtMs <= now,
-    expiresInMs: expiresAtMs === null ? null : expiresAtMs - now,
+    issuedAt,
+    expiresAt: new Date(expiresAtMs),
+    isExpired: expiresAtMs <= now,
+    expiresInMs: expiresAtMs - now,
   };
 }
 
@@ -133,8 +137,8 @@ function isNumeric(v) {
  * @returns {string} the humanized expiry summary
  */
 export function formatExpiry(summary) {
-  const issued = summary.issuedAt ? summary.issuedAt.toISOString() : "-";
-  const expires = summary.expiresAt ? summary.expiresAt.toISOString() : "-";
+  const issued = summary.issuedAt?.toISOString() ?? "-";
+  const expires = summary.expiresAt?.toISOString() ?? "-";
   let status;
   if (summary.expiresAt === null) {
     status = "- no exp/created_at claim to determine expiry";

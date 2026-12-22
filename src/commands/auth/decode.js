@@ -48,11 +48,10 @@ export default class AuthDecode extends BaseCommand {
       header,
       payload,
       expiry: {
+        ...expiry,
         // Dates as ISO strings so the JSON stays portable and pipeable.
-        issuedAt: expiry.issuedAt ? expiry.issuedAt.toISOString() : null,
-        expiresAt: expiry.expiresAt ? expiry.expiresAt.toISOString() : null,
-        isExpired: expiry.isExpired,
-        expiresInMs: expiry.expiresInMs,
+        issuedAt: expiry.issuedAt?.toISOString() ?? null,
+        expiresAt: expiry.expiresAt?.toISOString() ?? null,
       },
     };
   }
