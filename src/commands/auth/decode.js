@@ -32,8 +32,7 @@ export default class AuthDecode extends BaseCommand {
 
   async run() {
     const { args } = await this.parse(AuthDecode);
-    // Decodes header+payload without verifying the signature; a malformed token
-    // surfaces as AUTH_DECODE_INVALID (rendered by oclif's error handler).
+    // The signature is not verified. A malformed token throws AUTH_DECODE_INVALID
     const { header, payload } = decodeJwt(args.token);
     const expiry = summarizeExpiry(payload);
 

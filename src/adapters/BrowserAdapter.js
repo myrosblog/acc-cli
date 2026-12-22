@@ -32,8 +32,7 @@ const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
 const BROWSER_CHANNELS = ["msedge", "chrome", undefined];
 
 /**
- * Default Playwright flags removed so that Chromium encrypts the cookies of the
- * profile with the OS keychain (macOS, Linux) instead of a fixed key.
+ * Default flags removed so Chromium encrypts the cookies with the OS keychain, not a fixed key.
  * @type {string[]}
  */
 const IGNORED_DEFAULT_ARGS = ["--use-mock-keychain", "--password-store=basic"];
@@ -48,15 +47,9 @@ export function signInUrl(host) {
 }
 
 /**
- * Adapter for Playwright (playwright-core). Opens a browser window on the instance
- * sign-in page and returns the IMS access token of the Adobe ID the user signs
- * in with. A browser is needed because the IMS client belongs to the instance:
- * IMS only redirects to the instance, not to a local port like aio
- *
- * The browser profile is kept in `profilesDir`, one sub-directory per instance
- * and browser, so the next sign-in reuses the Adobe ID and identity provider
- * sessions. Instances do not share a profile: IMS remembers the organization
- * chosen at the first sign-in, and would reuse it for an instance of another one.
+ * Opens the instance sign-in page with Playwright and returns the IMS token of the Adobe ID.
+ * A browser is needed because IMS only redirects to the instance, not to a local port like aio.
+ * One profile per instance: IMS would reuse the organization chosen at the first sign-in.
  *
  * @class BrowserAdapter
  * @since 1.10.0
@@ -119,10 +112,8 @@ class BrowserAdapter {
 }
 
 /**
- * Launches the first browser available in {@link BROWSER_CHANNELS}, in a
- * visible window since the user types a password and may answer an MFA.
- * Each browser gets its own profile: Edge and Chrome encrypt cookies with
- * different keys, so they cannot share one.
+ * Launches the first browser available in {@link BROWSER_CHANNELS}, visible for the password and MFA.
+ * One profile per browser: Edge and Chrome encrypt cookies with different keys.
  * @param {object} chromium - the playwright-core chromium launcher
  * @param {string} profileDir - directory of the profiles kept for the instance, or "" for a temporary one
  * @returns {Promise<object>} the playwright BrowserContext
