@@ -26,15 +26,21 @@ const {
 export const CONFIG_FILENAME = "acc.config.json";
 
 /**
+ * Reads a JSON schema of the validators/ folder.
+ * @param {string} filename - e.g. queryDef.json
+ * @returns {object} the parsed JSON schema
+ */
+const readValidator = (filename) =>
+  fs.readJsonSync(path.join(srcDir, "validators", filename));
+
+/**
  * Project configuration (acc.config.json): loads it, validates it against the
  * JSON schemas and exposes the schemas, the SDK options and the alias.
  *
  * @class AccConfig
  */
 class AccConfig {
-  /**
-   * @type {Array<object>}
-   */
+  /** @type {Array<object>} */
   schemas;
 
   /**
@@ -44,61 +50,17 @@ class AccConfig {
    */
   queryDefWarnings = [];
 
-  /**
-   * @type {object}
-   */
+  /** @type {object} */
   accJsSdkOptions;
 
-  /**
-   * Default instance alias for this project, if set in acc.config.json.
-   * @type {string | undefined}
-   */
+  /** @type {string | undefined} default instance alias of the project, if set in acc.config.json */
   alias;
 
-  /**
-   * @type {string}
-   */
-  templateDir = path.join(srcDir, "templates");
-
-  /**
-   * @type {AioLogger}
-   */
-  logger;
-
-  /**
-   * the file path to the config JSON file, set in init
-   * @type {string}
-   */
+  /** @type {string} path of the config file, set in init */
   configPath;
 
-  /**
-   * @type {Ajv}
-   */
-  ajv;
-
-  /**
-   * @type {string}
-   */
-  ajvSchema;
-
-  /**
-   * Compiled AJV validator instance for acc.config.json schema.
-   * @type {Function}
-   */
-  ajvValidate;
-
-  /**
-   * AJV instance for queryDef.json, reporting every error (allErrors) since
-   * they are all logged as warnings.
-   * @type {Ajv}
-   */
-  ajvQueryDef;
-
-  /**
-   * Compiled AJV validator for the queryDef of each schema (xtk:queryDef).
-   * @type {Function}
-   */
-  ajvValidateQueryDef;
+  /** @type {string} */
+  templateDir = path.join(srcDir, "templates");
 
   /**
    * Creates a new AccConfig instance.
@@ -114,13 +76,10 @@ class AccConfig {
     this.logger = logger;
     this.defaultConfigPath = defaultConfigPath;
     this.ajv = new Ajv();
-    this.ajvSchema = fs.readJsonSync(
-      path.join(srcDir, "validators", "accConfig.json"),
-    );
-    this.ajvValidate = this.ajv.compile(this.ajvSchema);
-    this.ajvQueryDef = new Ajv({ allErrors: true });
-    this.ajvValidateQueryDef = this.ajvQueryDef.compile(
-      fs.readJsonSync(path.join(srcDir, "validators", "queryDef.json")),
+    this.ajvValidate = this.ajv.compile(readValidator("accConfig.json"));
+    // allErrors: every queryDef error is logged as a warning
+    this.ajvValidateQueryDef = new Ajv({ allErrors: true }).compile(
+      readValidator("queryDef.json"),
     );
   }
 
