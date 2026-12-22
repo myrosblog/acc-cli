@@ -7,9 +7,10 @@ export default class AuthInit extends BaseCommand {
   static description =
     "Authenticate an Adobe Campaign instance, save credentials, and calls `auth login`.\n\n" +
     "The currently supported authentication methods are:\n\n" +
-    "- OAuth Server-to-Server (preferred): a JSON file from the Adobe Developer Console, for instances with an IMS identity provider.\n" +
-    "- OAuth Access Token: a JWT token pasted by hand, for instances with an IMS identity provider.\n" +
-    "- Operator User/Password: the classic operator login, for local instances or instances without IMS.\n" +
+    "- Browser (preferred): In the browser with an Adobe ID, same as the Client Console [for instances with IMS]\n" +
+    "- OAuth Server-to-Server: a JSON file from the Adobe Developer Console, usually for CI/CD [for instances with IMS]\n" +
+    "- OAuth Access Token: a JWT token [for instances with IMS]\n" +
+    "- Operator User/Password: the classic operator login.\n" +
     "\n" +
     "The `auth init` command saves credentials in your authentication file (run `acc auth` for its path), and then logs in to the instance. " +
     "The `auth login` command can be used later to re-login without re-entering credentials.\n" +
@@ -20,6 +21,11 @@ export default class AuthInit extends BaseCommand {
     {
       command: "<%= config.bin %> auth init",
       description: "Initialize authentication with menu selection (preferred).",
+    },
+    {
+      command: `<%= config.bin %> auth init --alias prod --host ${EXAMPLE_INSTANCE} --method ImsBrowser`,
+      description:
+        "Sign in with Adobe ID in the browser (same as the Client Console).",
     },
     {
       command: `<%= config.bin %> auth init --alias prod --host ${EXAMPLE_INSTANCE} --method ImsServerToServer --json-file ./oauth-s2s.json`,
@@ -48,12 +54,13 @@ export default class AuthInit extends BaseCommand {
     }),
     method: Flags.string({
       options: [
-        AUTH_METHODS.USER_PASSWORD,
-        AUTH_METHODS.IMS_BEARER_TOKEN,
+        AUTH_METHODS.IMS_BROWSER,
         AUTH_METHODS.IMS_SERVER_TO_SERVER,
+        AUTH_METHODS.IMS_BEARER_TOKEN,
+        AUTH_METHODS.USER_PASSWORD,
       ],
       description:
-        "Authentication method. Defaults to UserPassword. Use ImsServerToServer to login via JSON from the Developer Console OAuth Server-to-Server credentials, or use ImsBearerToken for a token pasted by hand.",
+        "Authentication method. Defaults to UserPassword. Use ImsBrowser to sign in with Adobe ID in the browser (same as the Client Console), ImsServerToServer to login via JSON from the Developer Console OAuth Server-to-Server credentials, or ImsBearerToken for a token pasted by hand.",
     }),
     user: Flags.string({
       description: "Operator username (UserPassword method)",
