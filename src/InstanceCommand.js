@@ -54,8 +54,7 @@ export default class InstanceCommand extends BaseCommand {
    */
   async connect(flags, sdkOptionsOverride = {}) {
     const config = this.makeConfig();
-    // Only used when acc.config.json is created: the alias of the last
-    // `auth init` is then written into it, which pins the project to it.
+    // The alias of the last `auth init` is only used to seed a new acc.config.json
     config.init(flags.config, flags.alias || this.auth.currentAlias);
     const alias = flags.alias || config.alias;
     if (!alias) {

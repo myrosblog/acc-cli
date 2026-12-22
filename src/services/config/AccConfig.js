@@ -44,8 +44,7 @@ class AccConfig {
   schemas;
 
   /**
-   * Warnings on the queryDef of each schemas entry, at the same index as
-   * `schemas` (empty array when the queryDef is valid). Logged by the pull.
+   * Warnings on the queryDef of each `schemas` entry, at the same index. Logged by the pull.
    * @type {Array<Array<string>>}
    */
   queryDefWarnings = [];
@@ -134,9 +133,8 @@ class AccConfig {
   }
 
   /**
-   * Lists the queryDef keys and values that xtk:queryDef does not accept.
-   * Adobe Campaign ignores unknown keys silently (e.g. an orderBy inside
-   * where), so these are warnings: the command continues but the user is told.
+   * Lists the queryDef keys and values that xtk:queryDef does not accept. They are warnings:
+   * Adobe Campaign ignores unknown keys silently (e.g. an orderBy inside where).
    * @param {object} schemaConfig - a schemas entry of acc.config.json
    * @param {string} schemaConfig.schemaId - the schema pulled, e.g. xtk:form
    * @param {object} [schemaConfig.queryDef] - the queryDef to check, if any

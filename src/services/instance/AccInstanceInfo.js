@@ -19,17 +19,13 @@ import { withSpinner } from "../../helpers/withSpinner.js";
  */
 class AccInstanceInfo extends AccInstanceService {
   /**
-   * Builds the report from four read-only probes: xtk:session#TestCnx
-   * (reachability), xtk:session#GetServerTime (clock), xtk:session#GetCnxInfo
-   * (connections, datasource) and nl:monitoring#DumpCurrentInstanceState
-   * (workflows, instance state). Each probe has its own try/catch, so a failure
-   * does not hide the others.
+   * Builds the report from four read-only probes: TestCnx, GetServerTime, GetCnxInfo
+   * and DumpCurrentInstanceState. A failed probe does not hide the others.
    *
    * @returns {{text: string, errors: Array<Error>}} The report and the errors of the failed probes
    */
   async info() {
-    // GetServerTime returns a Date, the XML probes an Element that
-    // DomUtil.toXMLString serializes directly
+    // GetServerTime returns a Date, the XML probes an Element
     const probes = [
       {
         title: "Connection (xtk:session#TestCnx)",

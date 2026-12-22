@@ -22,10 +22,8 @@ import {
 } from "../../helpers/filenameTemplate.js";
 
 /**
- * Pulls the records of the schemas listed in acc.config.json (`acc instance
- * pull`, and `acc instance check` with isPreview). Each schema is read in
- * batches through xtk:queryDef (create, selectAll, executeQuery), and every
- * record goes through parse().
+ * Pulls the schemas of acc.config.json in batches through xtk:queryDef.
+ * Used by `acc instance pull`, and by `acc instance check` with isPreview.
  *
  * @class AccInstancePull
  */
@@ -131,8 +129,7 @@ class AccInstancePull {
       );
       pullLog.endTime = new Date();
       batchLength = elements.length;
-      // When the total is a multiple of lineCount, the last batch is empty, as
-      // in the console. Keep it out of the logs and stop.
+      // The last batch is empty when the total is a multiple of lineCount: keep it out of the logs
       if (batchLength === 0 && pullLog.errors.length === 0) {
         break;
       }

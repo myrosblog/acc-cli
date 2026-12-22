@@ -17,9 +17,8 @@ const {
  */
 class AccInstanceQueryDef extends AccInstanceService {
   /**
-   * Runs a full queryDef with xtk:queryDef#ExecuteQuery, as pull() does. It is
-   * read-only: ExecuteQuery is a const method, select and count only read, and
-   * ACLs apply. Unlike exec(), it needs no scripting right.
+   * Runs a full queryDef with xtk:queryDef#ExecuteQuery. It is read-only, ACLs apply,
+   * and unlike exec() it needs no scripting right.
    *
    * @param {object} cliOptions - Command-line options
    * @param {string} [cliOptions.query] - Inline queryDef, XML or JSON (with `json`)
@@ -43,9 +42,8 @@ class AccInstanceQueryDef extends AccInstanceService {
   }
 
   /**
-   * Wraps xtk:queryDef#create and #ExecuteQuery, to mock them in tests and wrap
-   * SDK errors. Unlike pull, it does not call selectAll: the queryDef carries
-   * its own `select`. `.xml` returns the result collection as a DOM Element.
+   * Wraps xtk:queryDef#create and #ExecuteQuery, to mock them in tests and wrap SDK errors.
+   * Unlike pull, it does not call selectAll: the queryDef carries its own `select`.
    *
    * @param {string} queryDef - The queryDef, as XML or as JSON
    * @param {boolean} jsonEnabled - Use the SimpleJson representation

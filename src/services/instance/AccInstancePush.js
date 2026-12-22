@@ -23,11 +23,8 @@ const {
 } = codes;
 
 /**
- * Pushes a decomposed file to the instance, wrapped in CDATA, and writes the
- * payload to the `dist` folder of the project, so the SOAP call can be audited
- *
- * Main function push: _findSchemaForFile, _getMetadataDocument,
- * _pushEntityToServer.
+ * Pushes a decomposed file to the instance, wrapped in CDATA.
+ * The payload is also written to the `dist` folder, so the SOAP call can be audited.
  *
  * @class AccInstancePush
  */
@@ -87,8 +84,7 @@ class AccInstancePush {
       return null;
     }
     if (matches.length > 1) {
-      // Two entries claiming one file is a config problem: report it instead of
-      // picking silently.
+      // Two entries claiming one file is a config problem: report it
       this.logger.warn(
         `${toPosixPath(filePath)} matches ${matches.length} decompose patterns, using ${matches[0].schemaConfig.schemaId}`,
       );
@@ -231,8 +227,7 @@ class AccInstancePush {
    * @returns {string} Meta file, e.g. cus/myScript.meta.xml
    */
   _getMetaFilePath(decomposedFilePath) {
-    // Simplified: the meta file is assumed to share the base name of the
-    // decomposed file, rather than follow the filename template of the config
+    // Assumes the meta file has the base name of the decomposed file, whatever the template
     const { dir, name } = path.parse(decomposedFilePath);
     return path.join(dir, `${name}.meta.xml`);
   }
@@ -280,9 +275,7 @@ class AccInstancePush {
         `AccInstancePushLog for ${schemaId} on ${key.isInternal ? "internal" : "external"} key "${key.name}"`,
       );
 
-      // Only text values (e.g. a delivery html source) can be pushed: a CDATA
-      // section would overwrite the child elements of an element (e.g. workflow
-      // activities)
+      // Only push text values: a CDATA section would overwrite the children of an element
       if (await this._isElementOnly(schema, xpath)) {
         this.logger.warn(
           `${schemaId} "${xpath}" is an XML element: pushing it is not supported yet, the file was not pushed.`,
@@ -310,8 +303,7 @@ class AccInstancePush {
       this.logger.verbose(`  Push failed: ${err.message || String(err)}`);
       pushLog.error = err;
 
-      // adapterWrite already wraps SDK failures: wrapping again would nest the
-      // message
+      // adapterWrite already wraps SDK errors: wrapping again would nest the message
       if (err.sdk === "acc") {
         throw err;
       }

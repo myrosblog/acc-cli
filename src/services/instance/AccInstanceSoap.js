@@ -18,29 +18,22 @@ import { extractSoapReturnValues } from "../../helpers/soapResponse.js";
  */
 class AccInstanceSoap extends AccInstanceService {
   /**
-   * Calls a method of any schema through the acc-js-sdk NLWS proxy, for the
-   * methods the other `instance` commands do not wrap.
-   *
-   * Static methods only. The SDK detects them from the schema; a non-static
-   * method needs a loaded entity as `this`, which is not built here, so the SDK
-   * throws (INSTANCE_SOAP_SDK_CALL_FAILED). Prefer the static *FromId/*ById variants.
+   * Calls a static method of any schema through the SDK NLWS proxy. A non-static method needs
+   * a loaded entity, so the SDK throws: prefer the static *FromId/*ById variants.
    *
    * @param {object} cliOptions - Command-line options
    * @param {string} cliOptions.schema - Schema id, e.g. "nms:delivery"
    * @param {string} cliOptions.method - Method name, PascalCase or camelCase
-   * @param {string} [cliOptions.args] - Arguments as a JSON array string, e.g.
-   *   '[1234, "<params/>"]'. Empty means no argument.
+   * @param {string} [cliOptions.args] - Arguments as a JSON array, e.g. '[1234, "<params/>"]'
    * @param {boolean} [cliOptions.json] - Return SimpleJson instead of XML
    * @param {boolean} [cliOptions.raw] - Return the SOAP response as received
-   * @returns {Promise<string | object>} The return values as sent by the server
-   *   (one per line), the SOAP response with `raw`, or SimpleJson with `json`
+   * @returns {Promise<string | object>} One return value per line, the SOAP response (`raw`) or SimpleJson (`json`)
    * @throws {INSTANCE_SOAP_BAD_ARGS|INSTANCE_SOAP_ARGS_NOT_ARRAY|INSTANCE_SOAP_SDK_CALL_FAILED}
    */
   async soap(cliOptions) {
     const { schema, method } = cliOptions;
 
-    // Args are a JSON array, spread positionally onto the method. A bare value
-    // such as "5" is rejected.
+    // A JSON array of positional arguments. A single value such as "5" is rejected
     let args = [];
     if (cliOptions.args !== undefined && cliOptions.args !== "") {
       try {
@@ -77,12 +70,8 @@ class AccInstanceSoap extends AccInstanceService {
   }
 
   /**
-   * Wraps the NLWS proxy call, to mock it in tests and wrap SDK errors. The
-   * representation (xml or json) sets how the SDK marshals the parameters.
-   *
-   * The SDK casts scalars (xsd:dateTime to Date, ...), so in xml mode its result
-   * is dropped and the raw response is read through an observer, which skips the
-   * internal calls (schema loading).
+   * Wraps the NLWS proxy call, to mock it in tests and wrap SDK errors. In xml mode, the raw
+   * response is read through an observer: the SDK casts scalars (xsd:dateTime to Date).
    *
    * @param {string} schemaKey - camelCase schema key, e.g. "nmsDelivery"
    * @param {string} method - Method name, either casing
