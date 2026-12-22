@@ -130,6 +130,7 @@ Adhere to the following guidelines in your code:
   ```
 
 - **Prose style (README, comments, CLI help)**: comments and JSDoc state _why_ in plain language. Be concise and professional. No empty intensifiers ("genuine", "bare", "truly", "actionable", "hermetic"), no editorialising ("the point", "loudly", "on purpose", "by design", "verbatim"), no buzzwords ("synergy", "disruptive", "craft", "scaffold", "hatch", "mint", "escape hatch", "spread", "curated"), no invented section labels ("Secret hygiene"). No em-dashes
+  - Comment length in `src/`, checked by `npm run lint`: 3 lines for a class, 2 for a function, 1 for a field, a constant or a `//` comment. JSDoc tags (`@param`, `@returns`) are not counted: one line each. Do not restate the name or the type. If a bug or a security choice needs more, use `eslint-disable-next-line` with the reason
   - CLI help is defined via oclif `static examples` and must contain `command` (starting with `<%= config.bin %>`) and `description` (Starting with an uppercase letter and ending with `.`)
   - Use OAuth vocabulary from https://experienceleague.adobe.com/en/docs/campaign-classic/using/technotes/ims/ims-migration
 

@@ -20,15 +20,10 @@ const ALL_LEVELS = [
 ];
 
 /**
- * Builds the shared "acc" logger with a clean stream separation:
- * - **stderr**: all human diagnostics (connecting, progress, warnings, errors),
- *   filtered by AIO_LOG_LEVEL (default "info"). This keeps **stdout** reserved
- *   for command results emitted via oclif's `this.log()`.
- * - **file**: a rotating `acc.log` under the CLI cache dir capturing the full
- *   trace at all levels, regardless of the console level, for audit/post-mortem.
+ * Builds the "acc" logger: diagnostics on stderr, filtered by AIO_LOG_LEVEL (default "info"),
+ * and every level in a rotating `acc.log` for audit. stdout is reserved for command results.
  *
- * @param {string} [cacheDir] oclif cache dir (`this.config.cacheDir`). When set,
- *   the rotating file transport is added. Skip the file with `ACC_NO_FILE_LOG=1`.
+ * @param {string} [cacheDir] oclif cache dir, where acc.log goes. No file without it, or with `ACC_NO_FILE_LOG=1`
  * @returns {AioLogger} a new logger instance
  */
 export default function makeLogger(cacheDir) {
@@ -55,8 +50,6 @@ export default function makeLogger(cacheDir) {
     );
   }
 
-  // level "silly" keeps the logger gate fully open so the file transport sees
-  // every message; each transport then filters by its own level. AIO_LOG_LEVEL
-  // still narrows the console transport (and, if set, the logger gate).
+  // "silly" lets every message reach the file: each transport then filters by its own level
   return AioLogger("acc", { level: "silly", transports });
 }

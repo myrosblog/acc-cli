@@ -8,11 +8,8 @@ const { MONITOR_HOST_UNRESOLVED, MONITOR_ALIAS_UNKNOWN, MONITOR_TEST_FAILED } =
   codes;
 
 /**
- * Monitoring/health-check operations for ACC instances.
- *
- * Unlike AccAuth/AccInstance*, monitoring probes are non-mutating and
- * may run without credentials: `test()` hits the anonymous /r/test endpoint on
- * the Apache front server and requires no logon.
+ * Monitors an instance. test() calls the anonymous /r/test page of the Apache server:
+ * it is read-only and needs no login.
  *
  * @class AccMonitor
  */
@@ -41,8 +38,7 @@ class AccMonitor {
     const endpoint = host || this._hostForAlias(alias);
     this.logger.info(`🔍 Health-checking ${endpoint}/r/test (anonymous)...`);
     try {
-      // representation "xml" makes test() return the raw DOM instead of JSON,
-      // so the server response can be displayed verbatim for auditability.
+      // "xml" returns the raw response instead of JSON, to display it as sent
       const connectionParameters = ConnectionParameters.ofAnonymousUser(
         endpoint,
         { representation: "xml" },

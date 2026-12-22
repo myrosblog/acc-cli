@@ -15,6 +15,17 @@ const rulesOff = (prefix) =>
 // Turn off the eslint format rules (neostandard { noStyle: true }) because Prettier already formats
 const stylisticRulesOff = rulesOff("@stylistic/");
 
+// helper to limit the JSDoc description, tags excluded
+const maxJsdocLines = (max, name, contexts) =>
+  contexts.map((context) => ({
+    context,
+    comment: `JsdocBlock[descriptionLines.length>${max}]`,
+    message: `JSDoc of a ${name}: max ${max} description line(s), tags excluded`,
+  }));
+
+// `const x = () => {}` follows the limit of the functions
+const ARROW_FUNCTION = ":has(VariableDeclarator > ArrowFunctionExpression)";
+
 /**
  * ESLint flat config: Adobe aio-lib-config (neostandard and eslint-plugin-jsdoc)
  */
@@ -50,7 +61,31 @@ export default [
   // acc
   {
     files: ["src/**/*.js"],
+    plugins: { "no-comment-slop": noCommentSlop },
     rules: {
+      // Comment length: class 3 lines, function 2, field, constant and // 1
+      "jsdoc/no-restricted-syntax": [
+        "warn",
+        {
+          contexts: [
+            ...maxJsdocLines(3, "class", ["ClassDeclaration"]),
+            ...maxJsdocLines(2, "function", [
+              "FunctionDeclaration",
+              "MethodDefinition",
+              `VariableDeclaration${ARROW_FUNCTION}`,
+              `ExportNamedDeclaration${ARROW_FUNCTION}`,
+            ]),
+            ...maxJsdocLines(1, "field or constant", [
+              "PropertyDefinition",
+              `VariableDeclaration:not(${ARROW_FUNCTION})`,
+              `ExportNamedDeclaration[declaration.type="VariableDeclaration"]:not(${ARROW_FUNCTION})`,
+            ]),
+          ],
+        },
+      ],
+      // JSDoc is limited by the rule above
+      "no-comment-slop/max-comment-lines": ["warn", { max: 1, headerMax: 1 }],
+
       "jsdoc/informative-docs": "warn",
       // Types that cannot be imported: AioLogger (aio-lib-core-logging),
       // Client, ConnectionParameters, CampaignException, XtkSchema, XtkSchemaKey

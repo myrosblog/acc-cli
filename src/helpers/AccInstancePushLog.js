@@ -9,71 +9,40 @@ const { DomUtil } = accSdk;
  * @class AccInstancePushLog
  */
 class AccInstancePushLog {
-  /**
-   * @type {object}
-   */
-  schemaConfig;
+  /** @type {Date} */
+  startTime = new Date();
 
-  /**
-   * @type {Date}
-   */
-  startTime;
-
-  /**
-   * @type {Date}
-   */
+  /** @type {Date} */
   endTime;
 
-  /**
-   * Absolute path of the file that triggered the push.
-   * @type {string}
-   */
+  /** @type {string} absolute path of the file that triggered the push */
   filePath;
 
-  /**
-   * The decompose xpath, relative to the entity root, whose content was pushed.
-   * @type {string}
-   */
+  /** @type {string} decompose xpath whose content was pushed, relative to the entity root */
   xpath;
 
-  /**
-   * The reconciliation key values written to the payload.
-   * @type {Array<{xpath: string, attributeName: string, value: string}>}
-   */
+  /** @type {Array<{xpath: string, attributeName: string, value: string}>} reconciliation key written to the payload */
   keyValues;
 
-  /**
-   * The xtk:session#Write operation, e.g. "update".
-   * @type {string}
-   */
+  /** @type {string} xtk:session#Write operation, e.g. "update" */
   operation;
 
-  /**
-   * The rebuilt entity document sent to the server.
-   * @type {Document}
-   */
+  /** @type {Document} rebuilt entity document sent to the server */
   payloadXml;
 
-  /**
-   * The file the payload was written to, under the dist folder.
-   * @type {string}
-   */
+  /** @type {string} file the payload was written to, under the dist folder */
   distPath;
 
-  /**
-   * @type {Error}
-   */
+  /** @type {Error} */
   error;
 
   constructor(schemaConfig) {
-    this.startTime = new Date();
     this.schemaConfig = schemaConfig;
   }
 
   /**
-   * Build a readable summary of this push log for auditing/debugging.
-   * The jsdom payloadXml document is not serializable in a readable way
-   * (jsdom internals), so it is stringified here instead of being logged raw.
+   * Builds a readable summary of the log. The payloadXml document cannot be printed as is
+   * (jsdom internals), so it is converted to a string.
    * @returns {object} readable summary, safe to pass to logger.debug()
    */
   toLog() {
@@ -84,13 +53,11 @@ class AccInstancePushLog {
       operation: this.operation,
       keyValues: this.keyValues,
       startTime: this.startTime.toISOString(),
-      endTime: this.endTime ? this.endTime.toISOString() : undefined,
-      durationMs: this.endTime ? this.endTime - this.startTime : undefined,
-      payloadXml: this.payloadXml
-        ? DomUtil.toXMLString(this.payloadXml)
-        : undefined,
+      endTime: this.endTime?.toISOString(),
+      durationMs: this.endTime && this.endTime - this.startTime,
+      payloadXml: this.payloadXml && DomUtil.toXMLString(this.payloadXml),
       distPath: this.distPath,
-      error: this.error ? this.error.message || String(this.error) : undefined,
+      error: this.error && (this.error.message || String(this.error)),
     };
   }
 }

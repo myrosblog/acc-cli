@@ -9,8 +9,7 @@ export default class InstanceInfo extends InstanceCommand {
 
   async run() {
     const { flags } = await this.parse(InstanceInfo);
-    // DumpCurrentInstanceState is heavy (~7s) and exceeds the SDK default HTTP
-    // timeout of 5s, so raise it for this connection.
+    // DumpCurrentInstanceState takes about 7 s, above the SDK default timeout of 5 s
     const { client } = await this.connect(flags, { timeout: 60000 });
     const instanceInfo = new AccInstanceInfo(
       this.logger,

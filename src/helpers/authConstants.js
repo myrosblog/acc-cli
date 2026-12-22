@@ -1,6 +1,5 @@
 /**
- * Config key under which instances are stored.
- * Displayed with the `acc auth list` command.
+ * Config key of the instances listed by `acc auth list`.
  * @type {string}
  */
 export const AUTH_INSTANCES_KEY = "acc.auth.instances";
@@ -12,21 +11,14 @@ export const AUTH_INSTANCES_KEY = "acc.auth.instances";
 export const AUTH_CURRENT_ALIAS_KEY = "acc.auth.currentAlias";
 
 /**
- * Config key under which generated IMS access tokens are cached,
- * separately from the credentials in AUTH_INSTANCES_KEY so that secrets and
- * volatile tokens never mix (and `acc auth list` never sees a token). Each
- * alias holds `{ accessToken, expiresAt }`, reused until close to expiry.
+ * Config key of the cached IMS tokens `{ accessToken, expiresAt }`, apart from the credentials.
  * @type {string}
  * @since 1.5.0
  */
 export const AUTH_IMS_TOKENS_KEY = "acc.auth.imsTokens";
 
 /**
- * Supported authentication methods, stored per-instance under `authMethod`.
- * `ImsBrowser` stores the token retrieved from the browser (since 1.10)
- * `ImsServerToServer` stores OAuth Server-to-Server (since 1.5.0)
- * `ImsBearerToken` stores a token the user pasted by hand.
- * Credentials stored pre-1.2 without `authMethod` are treated as `UserPassword`.
+ * Authentication methods. Instances stored before 1.2 have no `authMethod`: they are UserPassword.
  * @type {{ IMS_BROWSER: string, IMS_SERVER_TO_SERVER: string, IMS_BEARER_TOKEN: string, USER_PASSWORD: string }}
  * @since 1.2.0
  */

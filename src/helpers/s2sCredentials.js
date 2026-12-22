@@ -23,9 +23,8 @@ export function isBlank(value) {
 }
 
 /**
- * Lists the required keys that an OAuth Server-to-Server credential lacks.
- * Only the four keys used to generate an IMS access token are required;
- * TECHNICAL_ACCOUNT_ID and TECHNICAL_ACCOUNT_EMAIL are informational.
+ * Lists the required keys that an OAuth Server-to-Server credential lacks:
+ * only the four used to generate an IMS access token.
  *
  * @param {object} credential - the parsed credential, as downloaded from the Developer Console
  * @returns {Array<string>} the missing or empty keys, in a stable order (empty when the credential is complete)
@@ -42,12 +41,8 @@ export function findMissingS2SKeys(credential) {
 }
 
 /**
- * Reads and validates an OAuth Server-to-Server credential downloaded from the
- * Adobe Developer Console (Credentials → OAuth Server-to-Server → Download
- * JSON). The file is stored as-is once it holds the required keys.
- *
- * Validating here means a typo fails at init naming the missing key, instead
- * of failing as an IMS 400 on the next login.
+ * Reads and validates the OAuth Server-to-Server JSON downloaded from the Developer Console.
+ * A missing key fails here with its name, instead of an IMS 400 on the next login.
  *
  * @param {string} filePath - path to the downloaded JSON file
  * @returns {object} the parsed credential

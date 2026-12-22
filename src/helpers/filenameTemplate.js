@@ -24,10 +24,8 @@ export function getTemplateAttributes(template) {
 }
 
 /**
- * Sanitizes a single attribute value before it is substituted into a filename
- * template, so untrusted record data cannot escape the download directory.
- * Only the value is sanitized, never the template (which legitimately carries
- * "/" for subfolders).
+ * Sanitizes an attribute value before it goes into a filename template,
+ * so untrusted record data cannot escape the download directory.
  * @param {string} value raw attribute value from the record
  * @returns {string} a value safe to use as a filename component
  */
@@ -55,11 +53,7 @@ export function computeFilename(template, attributes, record) {
       record,
       attribute.replace(XPATH_ATTRIBUTE_PREFIX, ""),
     );
-    // The template is trusted and may contain "/" for subdirectories. The
-    // attribute value comes from the server record and is untrusted, so it must
-    // never inject path separators, parent-dir refs or control chars (path
-    // traversal). A function replacer is used so "$" patterns in the value are
-    // not interpreted by String.replaceAll.
+    // Untrusted value: prevents path traversal. The replacer function keeps "$" patterns as text
     const safeValue = sanitizeFilenameValue(value);
     filename = filename.replaceAll(`{${attribute}}`, () => safeValue);
   }

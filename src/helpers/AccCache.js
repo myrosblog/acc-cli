@@ -23,12 +23,8 @@ class AccCache {
   }
 
   /**
-   * Maps a cache key to a flat, filesystem-safe path inside the cache dir.
-   *
-   * acc-js-sdk keys embed the instance endpoint and schema ids, e.g.
-   * `acc.js.sdk.1.2.1.localhost:8080/.cache.XtkEntityCache$xtk:schema|xtk:session`.
-   * The `:` and `/` would fail with ENOENT, and the SDK swallows that error.
-   * encodeURIComponent makes every key a single valid filename and is symmetric across set/get/remove.
+   * Maps a cache key to a file path. The SDK keys hold ":" and "/" (endpoint, schema id): unescaped,
+   * they would fail with ENOENT, an error the SDK swallows.
    * @since 1.1.2
    * @param {string} key - the cache key to map
    * @returns {string} the filesystem path for the cache key
@@ -45,8 +41,7 @@ class AccCache {
    */
   async getItem(key) {
     try {
-      const data = await fs.readFile(this._path(key), "utf8");
-      return data;
+      return await fs.readFile(this._path(key), "utf8");
     } catch {
       return undefined;
     }

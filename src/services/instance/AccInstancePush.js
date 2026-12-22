@@ -23,11 +23,8 @@ const {
 } = codes;
 
 /**
- * Pushes a decomposed file to the instance, wrapped in CDATA, and writes the
- * payload to the `dist` folder of the project, so the SOAP call can be audited
- *
- * Main function push: _findSchemaForFile, _getMetadataDocument,
- * _pushEntityToServer.
+ * Pushes a decomposed file to the instance, wrapped in CDATA.
+ * The payload is also written to the `dist` folder, so the SOAP call can be audited.
  *
  * @class AccInstancePush
  */
@@ -38,25 +35,7 @@ class AccInstancePush {
    */
   static DIST_DIRNAME = "dist";
 
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {Client} */
-  client;
-
-  /** @type {AccConfig} */
-  accConfig;
-
-  /** @type {string} */
-  projectPath;
-
-  /** @type {Function} spinner factory, injected for unit tests */
-  createSpinner;
-
-  /**
-   * Spinner of the file being pushed
-   * @type {object}
-   */
+  /** @type {object} spinner of the file being pushed */
   spinner;
 
   /** @type {string} */
@@ -65,10 +44,7 @@ class AccInstancePush {
   /** @type {string} */
   spinnerMetadata;
 
-  /**
-   * Reconciliation keys of the pushed entity, undefined until resolved
-   * @type {string | undefined}
-   */
+  /** @type {string | undefined} reconciliation keys of the pushed entity, undefined until resolved */
   spinnerKeys;
 
   /**
@@ -108,8 +84,7 @@ class AccInstancePush {
       return null;
     }
     if (matches.length > 1) {
-      // Two entries claiming one file is a config problem: report it instead of
-      // picking silently.
+      // Two entries claiming one file is a config problem: report it
       this.logger.warn(
         `${toPosixPath(filePath)} matches ${matches.length} decompose patterns, using ${matches[0].schemaConfig.schemaId}`,
       );
@@ -207,17 +182,13 @@ class AccInstancePush {
    * @returns {string} Text placed before the step message
    */
   _getSpinnerPrefix(stage) {
-    let prefix = `Push(${chalk.green(this.spinnerFilename)})`;
-    if (stage > 0) {
-      prefix += `>Metadata(xpath: ${chalk.yellow(this.spinnerMetadata)})`;
-    }
-    if (stage > 1) {
-      prefix += this.spinnerKeys
-        ? `>Push(${chalk.blue(this.spinnerKeys)})`
-        : `>Push`;
-    }
-    prefix += ": ";
-    return prefix;
+    const keys = this.spinnerKeys ? `(${chalk.blue(this.spinnerKeys)})` : "";
+    const stages = [
+      `Push(${chalk.green(this.spinnerFilename)})`,
+      `Metadata(xpath: ${chalk.yellow(this.spinnerMetadata)})`,
+      `Push${keys}`,
+    ];
+    return `${stages.slice(0, stage + 1).join(">")}: `;
   }
 
   /**
@@ -256,16 +227,9 @@ class AccInstancePush {
    * @returns {string} Meta file, e.g. cus/myScript.meta.xml
    */
   _getMetaFilePath(decomposedFilePath) {
-    const dir = path.dirname(decomposedFilePath);
-
-    const baseName = path.basename(
-      decomposedFilePath,
-      path.extname(decomposedFilePath),
-    );
-
-    // Simplified: the meta file is assumed to share the base name of the
-    // decomposed file, rather than follow the filename template of the config
-    return path.join(dir, baseName + ".meta.xml");
+    // Assumes the meta file has the base name of the decomposed file, whatever the template
+    const { dir, name } = path.parse(decomposedFilePath);
+    return path.join(dir, `${name}.meta.xml`);
   }
 
   /**
@@ -311,9 +275,7 @@ class AccInstancePush {
         `AccInstancePushLog for ${schemaId} on ${key.isInternal ? "internal" : "external"} key "${key.name}"`,
       );
 
-      // Only text values (e.g. a delivery html source) can be pushed: a CDATA
-      // section would overwrite the child elements of an element (e.g. workflow
-      // activities)
+      // Only push text values: a CDATA section would overwrite the children of an element
       if (await this._isElementOnly(schema, xpath)) {
         this.logger.warn(
           `${schemaId} "${xpath}" is an XML element: pushing it is not supported yet, the file was not pushed.`,
@@ -341,8 +303,7 @@ class AccInstancePush {
       this.logger.verbose(`  Push failed: ${err.message || String(err)}`);
       pushLog.error = err;
 
-      // adapterWrite already wraps SDK failures: wrapping again would nest the
-      // message
+      // adapterWrite already wraps SDK errors: wrapping again would nest the message
       if (err.sdk === "acc") {
         throw err;
       }

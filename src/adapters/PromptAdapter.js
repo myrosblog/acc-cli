@@ -1,14 +1,8 @@
 import { input, password, select } from "@inquirer/prompts";
 
 /**
- * Adapter around `@inquirer/prompts` (the same prompt library aio-cli relies on).
- * Encapsulates interactive terminal prompts behind a clean, mockable interface
- * so business services (e.g. AccAuth) can ask the user for missing input
- * without coupling to a specific prompt library, and so tests can stub it.
- *
- * IMPORTANT: callers must guard interactive prompts with
- * {@link PromptAdapter#isInteractive}
- * so that scripted / CI usage (no TTY) never blocks waiting for stdin.
+ * Wraps `@inquirer/prompts` (also used by aio-cli), to stub it in tests.
+ * Check {@link PromptAdapter#isInteractive} before prompting, so CI never waits for stdin.
  *
  * @class PromptAdapter
  */

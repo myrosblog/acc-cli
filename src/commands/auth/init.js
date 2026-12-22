@@ -53,12 +53,7 @@ export default class AuthInit extends BaseCommand {
       description: `URL of Adobe Campaign instance, e.g. ${EXAMPLE_INSTANCE}`,
     }),
     method: Flags.string({
-      options: [
-        AUTH_METHODS.IMS_BROWSER,
-        AUTH_METHODS.IMS_SERVER_TO_SERVER,
-        AUTH_METHODS.IMS_BEARER_TOKEN,
-        AUTH_METHODS.USER_PASSWORD,
-      ],
+      options: Object.values(AUTH_METHODS),
       description:
         "Authentication method. Defaults to UserPassword. Use ImsBrowser to sign in with Adobe ID in the browser (same as the Client Console), ImsServerToServer to login via JSON from the Developer Console OAuth Server-to-Server credentials, or ImsBearerToken for a token pasted by hand.",
     }),

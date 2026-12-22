@@ -1,16 +1,8 @@
 import { generateAccessToken, invalidateCache } from "@adobe/aio-lib-core-auth";
 
 /**
- * Adapter around `@adobe/aio-lib-core-auth`. Encapsulates IMS OAuth
- * Server-to-Server (client_credentials) token generation behind a clean,
- * mockable interface so business services (e.g. AccAuth) can generate
- * access tokens without coupling to a specific library, and so tests can stub
- * it.
- *
- * The library generates a token via the client_credentials grant against
- * `/ims/token/v2` and caches it in-process for 5 minutes. acc-cli adds its own
- * cross-process persistence on top (aio config), since each CLI invocation is a
- * fresh process and the in-memory cache does not survive.
+ * Wraps `@adobe/aio-lib-core-auth` to generate OAuth Server-to-Server tokens, and to stub it in tests.
+ * The library only caches tokens in memory: AccAuth persists them between CLI calls.
  *
  * @class ImsAuthAdapter
  * @since 1.5.0
