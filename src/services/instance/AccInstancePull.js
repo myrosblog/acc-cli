@@ -70,7 +70,7 @@ class AccInstancePull {
   }
 
   /**
-   * Pulls every schema of the config, in batches of lineCount records.
+   * Pulls every schema of the config, or only those listed in --metadata.
    *
    * @param {boolean} isPreview - When true, parse the records without writing files
    */
@@ -79,88 +79,95 @@ class AccInstancePull {
       `✨ ${isPreview ? "Previewing" : "Pulling"} data to ${this.downloadPath}`,
     );
     this.pullLogs = [];
+    const metadata = this.metadata?.split(",").map((id) => id.trim());
 
     for (const [index, schemaConfig] of this.accConfig.schemas.entries()) {
-      const { schemaId, filename, queryDef } = schemaConfig;
-      const label = `${filename}: ${chalk.bgCyan(schemaId)}`;
-      const pullLogsForThisSchema = [];
-      // to report duplicates
-      const writtenPaths = new Set();
-      const overwrittenPaths = [];
-      // --metadata: skip the schemas that are not listed
-      if (this.metadata) {
-        const metadata = this.metadata.split(",").map((id) => id.trim());
-        if (!metadata.includes(schemaId)) {
-          this.logger.verbose(`Skipping ${schemaId}`);
-          continue;
-        }
+      const { schemaId } = schemaConfig;
+      if (this.metadata && !metadata.includes(schemaId)) {
+        this.logger.verbose(`Skipping ${schemaId}`);
+        continue;
       }
       // queryDef warnings (ajv validation), shown above the schema
       for (const warning of this.accConfig.queryDefWarnings?.[index] ?? []) {
         this.logger.warn(warning);
       }
-      const spinner = this.createSpinner(label).start();
-      const lineCount = queryDef?.lineCount || this.CONFIG_DEFAULT_LINECOUNT;
-      // startLine is 0-based, like the Adobe Campaign console
-      let startLine = 0;
-      let recordsParsedTotal = 0;
-      let recordsLengthOfThisBatch = 0;
-      // one iteration per batch
-      do {
-        spinner.text = `${label} parsed ${recordsParsedTotal}. Downloading next ${lineCount}`;
-        const pullLog = new AccInstancePullLog(schemaConfig);
-        this.pullLogs.push(pullLog);
-        pullLogsForThisSchema.push(pullLog);
-        this.logger.verbose(
-          `  Querying instance for records from ${startLine} to ${startLine + lineCount - 1}...`,
-        );
-        const elementsForThisBatch = await this.downloadAndParse(
-          schemaConfig,
-          startLine,
-          lineCount,
-          isPreview,
-          pullLog,
-        );
-        recordsLengthOfThisBatch = elementsForThisBatch.length;
-        startLine += lineCount;
-        recordsParsedTotal += recordsLengthOfThisBatch;
-        for (const parsedPath of pullLog.parsedPaths) {
-          if (writtenPaths.has(parsedPath)) {
-            overwrittenPaths.push(parsedPath);
-          }
-          writtenPaths.add(parsedPath);
-        }
-        pullLog.endTime = new Date();
-        // When the total is a multiple of lineCount, the last batch is empty, as
-        // in the console. Drop it from the logs and stop.
-        if (recordsLengthOfThisBatch === 0 && pullLog.errors.length === 0) {
-          this.pullLogs.pop();
-          pullLogsForThisSchema.pop();
-          break;
-        }
-        this.logger.debug(
-          `AccInstancePullLog for ${schemaId} batch starting at line ${pullLog.queryDef.startLine}:`,
-        );
-        this.logger.debug(pullLog.toLog());
-      } while (recordsLengthOfThisBatch >= lineCount);
-      const errors = pullLogsForThisSchema.flatMap((x) => x.errors);
-      const errorMsg = errors.length > 0 ? `(⚠️ ${errors.length} errors)` : "";
-      if (overwrittenPaths.length > 0) {
-        spinner.warn(
-          `${label} ${recordsParsedTotal} parsed, ${writtenPaths.size} files (⚠️ ${overwrittenPaths.length} overwritten) ${errorMsg}`,
-        );
-        this.logger.warn(
-          `⚠️ ${schemaId}: ${overwrittenPaths.length} records were saved to a file already existing in this pull. The pagination order is not stable or the filename template is not unique. Add a unique queryDef.orderBy.node[].expr next to where. Open the logs for details. Run "acc instance template" for examples.`,
-        );
-        this.logger.verbose(`⚠️ Listing overwritten files for ${schemaId}:`);
-        this.logger.verbose(overwrittenPaths.join("\n"));
-      } else {
-        spinner.succeed(`${label} ${recordsParsedTotal} parsed ${errorMsg}`);
+      await this._pullSchema(schemaConfig, isPreview);
+    }
+  }
+
+  /**
+   * Pulls one schema in batches of lineCount records, then reports the errors
+   * and the overwritten files.
+   *
+   * @param {object} schemaConfig - Schema entry of acc.config.json
+   * @param {boolean} isPreview - When true, parse the records without writing files
+   */
+  async _pullSchema(schemaConfig, isPreview) {
+    const { schemaId, filename, queryDef } = schemaConfig;
+    const label = `${filename}: ${chalk.bgCyan(schemaId)}`;
+    const lineCount = queryDef?.lineCount || this.CONFIG_DEFAULT_LINECOUNT;
+    const errors = [];
+    // to report duplicates
+    const writtenPaths = new Set();
+    const overwrittenPaths = [];
+    let recordCount = 0;
+    let batchLength;
+
+    const spinner = this.createSpinner(label).start();
+    // startLine is 0-based, like the Adobe Campaign console
+    let startLine = 0;
+    do {
+      spinner.text = `${label} parsed ${recordCount}. Downloading next ${lineCount}`;
+      this.logger.verbose(
+        `  Querying instance for records from ${startLine} to ${startLine + lineCount - 1}...`,
+      );
+      const pullLog = new AccInstancePullLog(schemaConfig);
+      const elements = await this.downloadAndParse(
+        schemaConfig,
+        startLine,
+        lineCount,
+        isPreview,
+        pullLog,
+      );
+      pullLog.endTime = new Date();
+      batchLength = elements.length;
+      // When the total is a multiple of lineCount, the last batch is empty, as
+      // in the console. Keep it out of the logs and stop.
+      if (batchLength === 0 && pullLog.errors.length === 0) {
+        break;
       }
-      if (errors.length > 0) {
-        this.logger.verbose(`⚠️ Listing errors for ${schemaId}:`);
-        this.logger.verbose(errors.join("\n"));
+      this.pullLogs.push(pullLog);
+      errors.push(...pullLog.errors);
+      startLine += lineCount;
+      recordCount += batchLength;
+      for (const parsedPath of pullLog.parsedPaths) {
+        if (writtenPaths.has(parsedPath)) {
+          overwrittenPaths.push(parsedPath);
+        }
+        writtenPaths.add(parsedPath);
       }
+      this.logger.debug(
+        `AccInstancePullLog for ${schemaId} batch starting at line ${pullLog.queryDef.startLine}:`,
+      );
+      this.logger.debug(pullLog.toLog());
+    } while (batchLength >= lineCount);
+
+    const errorMsg = errors.length > 0 ? `(⚠️ ${errors.length} errors)` : "";
+    if (overwrittenPaths.length > 0) {
+      spinner.warn(
+        `${label} ${recordCount} parsed, ${writtenPaths.size} files (⚠️ ${overwrittenPaths.length} overwritten) ${errorMsg}`,
+      );
+      this.logger.warn(
+        `⚠️ ${schemaId}: ${overwrittenPaths.length} records were saved to a file already existing in this pull. The pagination order is not stable or the filename template is not unique. Add a unique queryDef.orderBy.node[].expr next to where. Open the logs for details. Run "acc instance template" for examples.`,
+      );
+      this.logger.verbose(`⚠️ Listing overwritten files for ${schemaId}:`);
+      this.logger.verbose(overwrittenPaths.join("\n"));
+    } else {
+      spinner.succeed(`${label} ${recordCount} parsed ${errorMsg}`);
+    }
+    if (errors.length > 0) {
+      this.logger.verbose(`⚠️ Listing errors for ${schemaId}:`);
+      this.logger.verbose(errors.join("\n"));
     }
   }
 
@@ -181,52 +188,48 @@ class AccInstancePull {
     isPreview,
     pullLog,
   ) {
-    const { schemaId } = schemaConfig;
-    const baseQueryDef = {
-      schema: schemaId,
-      operation: "select",
-      select: {
-        node: [],
-      },
-      startLine,
-      lineCount,
-    };
-
-    let elementDownloaded;
-    let elementsParsed = [];
+    let elements;
     try {
-      const queryDef = this._getQueryDefForSchema(schemaConfig, baseQueryDef);
-      pullLog.queryDef = queryDef;
-      const queryDefXml = DomUtil.fromJSON("queryDef", queryDef, "SimpleJson");
-      pullLog.queryDefXml = queryDefXml;
-      elementDownloaded = await this.adapterCreateAndExecuteQuery(queryDefXml); // Element, <srcSchema-collection>
-      elementsParsed = EntityAccessor.getChildElements(elementDownloaded); // an Array, to use for...of rather than getNextSiblingElement
+      pullLog.queryDef = this._getQueryDefForSchema(schemaConfig, {
+        schema: schemaConfig.schemaId,
+        operation: "select",
+        select: { node: [] },
+        startLine,
+        lineCount,
+      });
+      pullLog.queryDefXml = DomUtil.fromJSON(
+        "queryDef",
+        pullLog.queryDef,
+        "SimpleJson",
+      );
+      const collection = await this.adapterCreateAndExecuteQuery(
+        pullLog.queryDefXml,
+      ); // Element, <srcSchema-collection>
+      elements = EntityAccessor.getChildElements(collection); // an Array, to use for...of rather than getNextSiblingElement
     } catch (err) {
       pullLog.errors.push(err);
-      return elementsParsed;
+      return [];
     }
     this.logger.verbose(
-      `Downloaded XML Response with ${elementsParsed.length} children`,
+      `Downloaded XML Response with ${elements.length} children`,
     );
-    const filenamesForThisBatch = [];
-    for (const element of elementsParsed) {
+    for (const element of elements) {
       pullLog.elements.push(element);
-
       try {
         const parsedPath = this.parse(element, schemaConfig, isPreview);
-        const filenameOnly = path.basename(parsedPath);
         pullLog.parsedPaths.push(parsedPath);
-        pullLog.parsedFilenames.push(filenameOnly);
-        filenamesForThisBatch.push(`${chalk.underline(filenameOnly)}`);
+        pullLog.parsedFilenames.push(path.basename(parsedPath));
       } catch (err) {
         pullLog.errors.push(err);
       }
     }
-    if (filenamesForThisBatch.length > 0) {
-      this.logger.verbose(filenamesForThisBatch.join(", "));
+    if (pullLog.parsedFilenames.length > 0) {
+      this.logger.verbose(
+        pullLog.parsedFilenames.map((name) => chalk.underline(name)).join(", "),
+      );
     }
 
-    return elementsParsed;
+    return elements;
   }
 
   /**
@@ -267,77 +270,50 @@ class AccInstancePull {
    */
   parse(childElement, schemaConfig, isPreview) {
     const { filename, decompose, excludeXPaths } = schemaConfig;
-    const configAttributes = getTemplateAttributes(filename); // [ '@name', '@namespace' ]
-
+    const attributes = getTemplateAttributes(filename); // [ '@name', '@namespace' ]
     const computedFilename = computeFilename(
       filename,
-      configAttributes,
+      attributes,
       childElement,
     );
-    const datapath = path.join(this.downloadPath, computedFilename);
+    const write = (relativePath, content) => {
+      if (!isPreview) {
+        fs.outputFileSync(path.join(this.downloadPath, relativePath), content);
+      }
+    };
 
-    if (excludeXPaths) {
-      for (const xpathString of excludeXPaths) {
-        const { node, attributeName } = DomUtilAcc.resolveXPathTarget(
+    for (const xpath of excludeXPaths ?? []) {
+      const { node, attributeName } = DomUtilAcc.resolveXPathTarget(
+        childElement,
+        xpath,
+      );
+      if (node && attributeName === null) {
+        node.textContent = "";
+      } else if (node?.hasAttribute(attributeName)) {
+        node.setAttribute(attributeName, "");
+      }
+    }
+
+    // each decompose xpath goes to its own file, the record file keeps the rest
+    for (const [xpath, template] of Object.entries(decompose ?? {})) {
+      try {
+        const decomposedFilename = computeFilename(
+          template,
+          attributes,
           childElement,
-          xpathString,
         );
-        if (!node) {
-          continue; // not found in this record, nothing to blank
+        const lastNode = DomUtilAcc.findLastElement(childElement, xpath);
+        if (!lastNode) {
+          continue; // optional xpath: skip when absent
         }
-
-        if (attributeName !== null) {
-          if (node.hasAttribute(attributeName)) {
-            node.setAttribute(attributeName, "");
-          }
-        } else {
-          node.textContent = "";
-        }
+        write(decomposedFilename, DomUtilAcc.getDecomposedContent(lastNode));
+        // the record file keeps an empty placeholder
+        lastNode.textContent = "";
+      } catch (err) {
+        this.logger.verbose(`(⚠️ warning:parse ${err.message})`);
       }
     }
-
-    // no decompose: the raw XML
-    if (!decompose) {
-      const raw = DomUtil.toXMLString(childElement);
-      if (!isPreview) {
-        fs.outputFileSync(datapath, raw);
-      }
-    }
-    // decompose: each xpath goes to its own file, the meta file keeps the rest
-    else {
-      for (const [xpathString, filenameTemplate] of Object.entries(decompose)) {
-        try {
-          const decomposedFilename = computeFilename(
-            filenameTemplate,
-            configAttributes,
-            childElement,
-          );
-          const lastNode = DomUtilAcc.findLastElement(
-            childElement,
-            xpathString,
-          );
-          if (!lastNode) {
-            continue; // optional xpath: skip when absent
-          }
-          const content = DomUtilAcc.getDecomposedContent(lastNode);
-          const decomposedPath = path.join(
-            this.downloadPath,
-            decomposedFilename,
-          );
-          if (!isPreview) {
-            fs.outputFileSync(decomposedPath, content);
-          }
-          // the meta file keeps an empty placeholder
-          lastNode.textContent = "";
-        } catch (err) {
-          this.logger.verbose(`(⚠️ warning:parse ${err.message})`);
-        }
-      }
-      const metaContent = DomUtil.toXMLString(childElement);
-      if (!isPreview) {
-        fs.outputFileSync(datapath, metaContent);
-      }
-    }
+    write(computedFilename, DomUtil.toXMLString(childElement));
 
     return computedFilename;
   }

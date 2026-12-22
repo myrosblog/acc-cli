@@ -9,16 +9,16 @@ const { DomUtil } = accSdk;
  */
 class AccInstancePullLog {
   /** @type {Date} */
-  startTime;
+  startTime = new Date();
 
   /** @type {Date} */
   endTime;
 
   /** @type {Array<Element>} */
-  elements;
+  elements = [];
 
   /** @type {Array<Error>} flat array, not nested for the moment */
-  errors;
+  errors = [];
 
   /** @type {object} request as JSON */
   queryDef;
@@ -33,10 +33,7 @@ class AccInstancePullLog {
   parsedPaths = [];
 
   constructor(schemaConfig) {
-    this.startTime = new Date();
-    this.elements = [];
     this.schemaConfig = schemaConfig;
-    this.errors = [];
   }
 
   /**
@@ -51,16 +48,14 @@ class AccInstancePullLog {
       schemaId: this.schemaConfig.schemaId,
       filename: this.schemaConfig.filename,
       startTime: this.startTime.toISOString(),
-      endTime: this.endTime ? this.endTime.toISOString() : undefined,
-      durationMs: this.endTime ? this.endTime - this.startTime : undefined,
+      endTime: this.endTime?.toISOString(),
+      durationMs: this.endTime && this.endTime - this.startTime,
       elementCount: this.elements.length,
       parsedFilenames: this.parsedFilenames,
       parsedPaths: this.parsedPaths,
       errors: this.errors.map((err) => err.message || String(err)),
       queryDef: this.queryDef,
-      queryDefXml: this.queryDefXml
-        ? DomUtil.toXMLString(this.queryDefXml)
-        : undefined,
+      queryDefXml: this.queryDefXml && DomUtil.toXMLString(this.queryDefXml),
     };
   }
 }
