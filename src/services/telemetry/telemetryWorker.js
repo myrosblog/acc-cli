@@ -8,9 +8,8 @@ import { fileURLToPath } from "node:url";
 const WORKER_FILE = fileURLToPath(import.meta.url);
 
 /**
- * Posts the event from a detached process, so the CLI exits without waiting
- * for the network. The URL holds the API secret: it goes through the
- * environment, not the arguments listed by `ps`.
+ * Posts the event from a detached process, so the CLI exits without waiting for the network.
+ * The URL holds the API secret: it goes through the environment, not the arguments listed by `ps`.
  * @param {string} url - Endpoint, with its query string
  * @param {object} payload - Request body
  * @param {Function} [spawnProcess] - child_process.spawn, injected in tests
