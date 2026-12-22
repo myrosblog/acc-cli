@@ -178,10 +178,6 @@ E("CONFIG_VALIDATE_ERRORS", "Invalid config: %s");
 
 // INSTANCE
 E(
-  "INSTANCE_PULL_SDK_XMLFROMJSON_FAILED",
-  "Pull failed: unable to convert the JSON queryDef to XML. Review the queryDef in the pull logs with AIO_LOG_LEVEL=debug.",
-);
-E(
   "INSTANCE_PULL_SDK_CREATEQUERY_FAILED",
   "Pull failed: unable to create SDK query. Review the queryDef in the pull logs with AIO_LOG_LEVEL=debug.",
 );
