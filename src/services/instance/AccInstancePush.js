@@ -298,6 +298,7 @@ class AccInstancePush {
         currentContent,
         schema,
         keyValues,
+        rootElement.getAttribute("label"),
       );
 
       pushLog.operation = this.operation;
@@ -331,9 +332,10 @@ class AccInstancePush {
    * @param {string} content - Content of the decomposed file
    * @param {XtkSchema} schema - Schema of the entity, from the SDK
    * @param {Array<{xpath: string, attributeName: string, value: string}>} keyValues - Reconciliation key values
+   * @param {string | null} [label] - Label of the meta document, so that a created entity has one
    * @returns {{payloadDocument: Document, distPath: string}} The payload and the file it was written to, e.g. <project>/dist/cus/myScript.js.xml
    */
-  build(filePath, xpath, content, schema, keyValues) {
+  build(filePath, xpath, content, schema, keyValues, label) {
     // Add .xml suffix to log the SOAP payload in XML format
     const distPath = path.join(
       this.projectPath,
@@ -356,6 +358,9 @@ class AccInstancePush {
     );
     for (const { attributeName, value } of keyValues) {
       payload.setAttribute(attributeName, value);
+    }
+    if (label) {
+      payload.setAttribute("label", label);
     }
 
     // save the payload before the SOAP call, for troubleshooting
