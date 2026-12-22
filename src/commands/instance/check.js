@@ -1,8 +1,7 @@
-import { Flags } from "@oclif/core";
-import InstanceCommand from "../../InstanceCommand.js";
-import AccInstancePull from "../../services/instance/AccInstancePull.js";
+import InstancePull from "./pull.js";
 
-export default class InstanceCheck extends InstanceCommand {
+/** Same flags and queries as `instance pull`, without writing the files. */
+export default class InstanceCheck extends InstancePull {
   static description =
     "Compute how many records will be downloaded from an Adobe Campaign instance (via SOAP xtk:queryDef#ExecuteQuery). " +
     "The query definitions are read from acc.config.json and control the data retrieval." +
@@ -28,24 +27,5 @@ export default class InstanceCheck extends InstanceCommand {
     },
   ];
 
-  static flags = {
-    metadata: Flags.string({
-      char: "m",
-      description:
-        "Comma-separated list of schema ids to retrieve, e.g. nms:delivery,nms:operation",
-    }),
-  };
-
-  async run() {
-    const { flags } = await this.parse(InstanceCheck);
-    const { client, config, flags: resolvedFlags } = await this.connect(flags);
-    const instancePull = new AccInstancePull(
-      this.logger,
-      client,
-      config,
-      resolvedFlags,
-      this.createSpinner,
-    );
-    await instancePull.pull(true);
-  }
+  isPreview = true;
 }

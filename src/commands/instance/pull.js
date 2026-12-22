@@ -36,6 +36,9 @@ export default class InstancePull extends InstanceCommand {
     }),
   };
 
+  /** @type {boolean} when true, parse the records without writing files */
+  isPreview = false;
+
   async run() {
     const { flags } = await this.parse(InstancePull);
     const { client, config, flags: resolvedFlags } = await this.connect(flags);
@@ -46,6 +49,6 @@ export default class InstancePull extends InstanceCommand {
       resolvedFlags,
       this.createSpinner,
     );
-    await instancePull.pull(false);
+    await instancePull.pull(this.isPreview);
   }
 }
