@@ -18,15 +18,9 @@ import AccTelemetry, {
 import logCacheStats from "./helpers/cacheStatsLogger.js";
 
 /**
- * Base oclif command for acc.
- *
- * Provides lazily-constructed shared services (logger, auth, spinner) and a
- * config factory, so that *importing* a command (e.g. for help generation or
- * in unit tests) has no side effects, services are only built on first use,
- * inside run().
- *
- * Lives in src/ (NOT src/commands/): every file under src/commands
- * is registered by oclif as a runnable command.
+ * Base oclif command for acc. Services (logger, auth, spinner) are built on first use,
+ * so importing a command (help, unit tests) has no side effects.
+ * It lives outside src/commands/, where oclif registers every file as a command.
  *
  * @class BaseCommand
  */
@@ -59,9 +53,7 @@ export default class BaseCommand extends Command {
       sdk,
       new Config(),
       undefined,
-      // Persist the SDK cache under the per-user oclif cache dir (alongside
-      // acc.log), not in the current working directory. Each instance alias
-      // gets its own sub-directory, mirroring the Campaign Client Console.
+      // SDK cache under the oclif cache dir, one sub-directory per alias as in the Client Console
       (alias) =>
         new AccCache(
           path.join(
@@ -137,10 +129,8 @@ export default class BaseCommand extends Command {
   }
 
   /**
-   * Runs after every command invocation, success or failure. Logs a final
-   * snapshot of the SDK's internal cache stats so the numbers reflect the
-   * command's actual work (schema/method/option lookups), not just the
-   * near-zero state right after login.
+   * Runs after every command, success or failure. Logs the SDK cache stats here
+   * so they cover the work of the command, not only the login.
    * @param {Error} [err] the error the command failed with, if any
    * @returns {Promise<void>}
    */

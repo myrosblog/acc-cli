@@ -27,8 +27,7 @@ export default class InstanceQueryDef extends InstanceCommand {
     },
   ];
 
-  // Enables the built-in oclif `--json` flag: when set, the SimpleJson result is
-  // returned (oclif serialises it) instead of the raw XML printed below.
+  // With --json, oclif prints the returned SimpleJson instead of the XML below
   static enableJsonFlag = true;
 
   static flags = {

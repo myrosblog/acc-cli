@@ -1,7 +1,6 @@
 /**
- * Builds the GA4 Measurement Protocol body of a command call. The command is
- * sent as a page view and the runtime as a device, so the native GA4 reports
- * (Realtime, Pages and screens, Tech) show them without custom definitions.
+ * Builds the GA4 Measurement Protocol body of a command call: the command as a page view
+ * and the runtime as a device, so the native GA4 reports show them.
  * @param {string} clientId - Random id of the machine
  * @param {object} event - The command call
  * @param {string} event.command - oclif command id, i.e. "instance:pull"
@@ -37,8 +36,7 @@ export function buildGa4Payload(clientId, event) {
         params: {
           // Convert oclif command to what was typed, i.e. "acc instance pull"
           page_title: `acc ${event.command.replaceAll(":", " ")}`,
-          // Convert oclif command to path, i.e. "/instance/pull"
-          // GA4 only reads this URL, no request goes there
+          // Command as a path, i.e. "/instance/pull". GA4 only reads this URL, no request goes there
           page_location: `https://github.com/myrosblog/acc-cli/${event.command.replaceAll(":", "/")}`,
           // oclif flags, cut to the GA4 limit of 100 characters
           flags: (event.flags || "none").slice(0, 100),

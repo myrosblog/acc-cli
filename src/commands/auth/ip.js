@@ -1,13 +1,13 @@
 import sdk from "@adobe/acc-js-sdk";
 import BaseCommand from "../../BaseCommand.js";
 import AccAuthIp from "../../services/auth/AccAuthIp.js";
-import { DOC_WHITELIST } from "../../helpers/helpText.js";
+import { DOC_IMS } from "../../helpers/helpText.js";
 
 export default class AuthIp extends BaseCommand {
   static description =
     "Call api.db-ip.com and output your public IP address. Use it to troubleshoot IP whitelisting issues.\n" +
     "\n" +
-    DOC_WHITELIST;
+    DOC_IMS;
 
   static examples = [
     {

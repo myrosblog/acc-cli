@@ -2,8 +2,7 @@ import path from "node:path";
 import { minimatch } from "minimatch";
 
 /**
- * A glob pattern of a decomposed file, paired with the schema and xpath that
- * produced it, so a changed file can be traced back to its origin.
+ * Glob pattern of a decomposed file, with the schema and xpath it comes from.
  * @typedef {object} WatchTarget
  * @property {string} pattern - glob relative to the watch path, "/" separated
  * @property {object} schemaConfig - the schema config holding the decompose entry
@@ -26,12 +25,8 @@ export function getDecomposedSchemas(schemas) {
 }
 
 /**
- * Converts a filename template from acc.config.json into a glob pattern
- * relative to the watch path.
- *
- * Each placeholder becomes a single "*": attribute values are sanitized before
- * they are substituted, so a placeholder can never expand to more than one path
- * segment.
+ * Converts a filename template of acc.config.json into a glob pattern relative to the watch path.
+ * A placeholder becomes one "*": sanitized values never hold a path separator.
  *
  * @param {string} template - Filename template with attribute placeholders
  * @returns {string} Glob pattern relative to the watch path
@@ -50,21 +45,13 @@ export function templateToGlob(template) {
  * @returns {Array<WatchTarget>} Targets with their glob pattern, schema config and xpath
  */
 export function buildWatchTargets(decomposedSchemas) {
-  const watchTargets = [];
-
-  for (const schemaConfig of decomposedSchemas) {
-    for (const [xpath, decomposedFilename] of Object.entries(
-      schemaConfig.decompose,
-    )) {
-      watchTargets.push({
-        pattern: templateToGlob(decomposedFilename),
-        schemaConfig,
-        xpath,
-      });
-    }
-  }
-
-  return watchTargets;
+  return decomposedSchemas.flatMap((schemaConfig) =>
+    Object.entries(schemaConfig.decompose).map(([xpath, template]) => ({
+      pattern: templateToGlob(template),
+      schemaConfig,
+      xpath,
+    })),
+  );
 }
 
 /**

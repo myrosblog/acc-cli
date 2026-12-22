@@ -9,6 +9,7 @@ const {
   INSTANCE_INFO_SDK_DUMPSTATE_FAILED,
 } = codes;
 // acc
+import AccInstanceService from "./AccInstanceService.js";
 import { withSpinner } from "../../helpers/withSpinner.js";
 
 /**
@@ -16,36 +17,15 @@ import { withSpinner } from "../../helpers/withSpinner.js";
  *
  * @class AccInstanceInfo
  */
-class AccInstanceInfo {
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {Function} spinner factory, injected for unit tests */
-  createSpinner;
-
+class AccInstanceInfo extends AccInstanceService {
   /**
-   * @param {AioLogger} logger - Diagnostics logger
-   * @param {Client} client - Authenticated ACC client
-   * @param {Function} createSpinner - Spinner factory
-   */
-  constructor(logger, client, createSpinner) {
-    this.logger = logger;
-    this.client = client;
-    this.createSpinner = createSpinner;
-  }
-
-  /**
-   * Builds the report from four read-only probes: xtk:session#TestCnx
-   * (reachability), xtk:session#GetServerTime (clock), xtk:session#GetCnxInfo
-   * (connections, datasource) and nl:monitoring#DumpCurrentInstanceState
-   * (workflows, instance state). Each probe has its own try/catch, so a failure
-   * does not hide the others.
+   * Builds the report from four read-only probes: TestCnx, GetServerTime, GetCnxInfo
+   * and DumpCurrentInstanceState. A failed probe does not hide the others.
    *
    * @returns {{text: string, errors: Array<Error>}} The report and the errors of the failed probes
    */
   async info() {
-    // GetServerTime returns a Date, the XML probes an Element that
-    // DomUtil.toXMLString serializes directly
+    // GetServerTime returns a Date, the XML probes an Element
     const probes = [
       {
         title: "Connection (xtk:session#TestCnx)",

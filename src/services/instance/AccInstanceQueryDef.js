@@ -1,45 +1,24 @@
-// npm
-import fs from "fs-extra";
-import chalk from "chalk";
 // sdk
 import accSdk from "@adobe/acc-js-sdk";
 const { DomUtil } = accSdk;
+// acc
+import AccInstanceService from "./AccInstanceService.js";
 import { codes, wrapSdkError } from "../../helpers/AccErrors.js";
 const {
   INSTANCE_QUERYDEF_FILE_NOT_FOUND,
   INSTANCE_QUERYDEF_SDK_CREATE_FAILED,
   INSTANCE_QUERYDEF_SDK_EXECUTE_FAILED,
 } = codes;
-// acc
-import { withSpinner } from "../../helpers/withSpinner.js";
 
 /**
  * Runs a read-only queryDef on an instance (`acc instance queryDef`).
  *
  * @class AccInstanceQueryDef
  */
-class AccInstanceQueryDef {
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {Function} spinner factory, injected for unit tests */
-  createSpinner;
-
+class AccInstanceQueryDef extends AccInstanceService {
   /**
-   * @param {AioLogger} logger - Diagnostics logger
-   * @param {Client} client - Authenticated ACC client
-   * @param {Function} createSpinner - Spinner factory
-   */
-  constructor(logger, client, createSpinner) {
-    this.logger = logger;
-    this.client = client;
-    this.createSpinner = createSpinner;
-  }
-
-  /**
-   * Runs a full queryDef with xtk:queryDef#ExecuteQuery, as pull() does. It is
-   * read-only: ExecuteQuery is a const method, select and count only read, and
-   * ACLs apply. Unlike exec(), it needs no scripting right.
+   * Runs a full queryDef with xtk:queryDef#ExecuteQuery. It is read-only, ACLs apply,
+   * and unlike exec() it needs no scripting right.
    *
    * @param {object} cliOptions - Command-line options
    * @param {string} [cliOptions.query] - Inline queryDef, XML or JSON (with `json`)
@@ -48,37 +27,23 @@ class AccInstanceQueryDef {
    * @returns {Promise<string | object>} The result collection, as XML or SimpleJson
    * @throws {INSTANCE_QUERYDEF_FILE_NOT_FOUND|INSTANCE_QUERYDEF_SDK_CREATE_FAILED|INSTANCE_QUERYDEF_SDK_EXECUTE_FAILED}
    */
-  async queryDef(cliOptions) {
-    const { query: inlineQuery, file } = cliOptions;
-
-    let raw = inlineQuery;
-    if (file) {
-      if (!fs.existsSync(file)) {
-        throw new INSTANCE_QUERYDEF_FILE_NOT_FOUND({ messageValues: [file] });
-      }
-      raw = fs.readFileSync(file, "utf8");
-    }
-
-    const highlightedName = chalk.bgCyan("queryDef");
-    const result = await withSpinner(
-      this.createSpinner,
-      {
-        text: `Executing ${highlightedName} on the server`,
-        succeed: `${highlightedName} executed`,
-        fail: `${highlightedName} failed`,
-      },
-      () => this.adapterExecuteQueryDef(raw, cliOptions.json),
+  async queryDef({ query, file, json }) {
+    const queryDef = this.readSource(
+      file,
+      query,
+      INSTANCE_QUERYDEF_FILE_NOT_FOUND,
+    );
+    const result = await this.executeWithSpinner("queryDef", () =>
+      this.adapterExecuteQueryDef(queryDef, json),
     );
 
-    // Always trace the result; return XML or SimpleJson depending on --json
     this.logger.verbose(result);
-    return cliOptions.json ? result : DomUtil.toXMLString(result);
+    return json ? result : DomUtil.toXMLString(result);
   }
 
   /**
-   * Wraps xtk:queryDef#create and #ExecuteQuery, to mock them in tests and wrap
-   * SDK errors. Unlike pull, it does not call selectAll: the queryDef carries
-   * its own `select`. `.xml` returns the result collection as a DOM Element.
+   * Wraps xtk:queryDef#create and #ExecuteQuery, to mock them in tests and wrap SDK errors.
+   * Unlike pull, it does not call selectAll: the queryDef carries its own `select`.
    *
    * @param {string} queryDef - The queryDef, as XML or as JSON
    * @param {boolean} jsonEnabled - Use the SimpleJson representation
@@ -86,18 +51,12 @@ class AccInstanceQueryDef {
    * @throws {CampaignException}
    */
   async adapterExecuteQueryDef(queryDef, jsonEnabled) {
+    const { NLWS } = this.client;
     let query;
     try {
-      // XML
-      if (!jsonEnabled) {
-        const queryDefXml = DomUtil.parse(queryDef);
-        query = this.client.NLWS.xml.xtkQueryDef.create(queryDefXml);
-      }
-      // JSON
-      else {
-        const queryDefJson = JSON.parse(queryDef);
-        query = this.client.NLWS.json.xtkQueryDef.create(queryDefJson);
-      }
+      query = jsonEnabled
+        ? NLWS.json.xtkQueryDef.create(JSON.parse(queryDef))
+        : NLWS.xml.xtkQueryDef.create(DomUtil.parse(queryDef));
     } catch (err) {
       throw wrapSdkError(err, INSTANCE_QUERYDEF_SDK_CREATE_FAILED);
     }

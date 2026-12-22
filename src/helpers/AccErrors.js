@@ -34,8 +34,7 @@ function sdkDetailsOf(error) {
     faultCode: error?.faultCode,
     errorCode: error?.errorCode,
     faultString: error?.faultString,
-    // `detail` holds the actionable part (e.g. "WDB-200011 ... record does
-    // not exist" + the SQL); faultString is often just a generic wrapper.
+    // `detail` holds the cause (e.g. "WDB-200011 ... record does not exist"), faultString is often generic
     detail: error?.detail,
     method: error?.methodCall?.methodName,
     urn: error?.methodCall?.urn,
@@ -50,8 +49,7 @@ function sdkDetailsOf(error) {
  * @returns {ErrorClass} the wrapped error
  */
 function wrapSdkError(error, ErrorClass, context = {}) {
-  // aio's ErrorWrapper drops `cause` and never prints `sdkDetails`:
-  // the server fault goes into the message via messageValues.
+  // aio drops `cause` and never prints `sdkDetails`: put the server fault in the message
   const reason = error?.faultString || error?.errorCode || error?.message;
   // faultString is often generic, `detail` names the cause (e.g. a missing schema)
   const detail =
@@ -177,10 +175,6 @@ E("CONFIG_PARSE_ERROR", "Unable to parse the config file: %s");
 E("CONFIG_VALIDATE_ERRORS", "Invalid config: %s");
 
 // INSTANCE
-E(
-  "INSTANCE_PULL_SDK_XMLFROMJSON_FAILED",
-  "Pull failed: unable to convert the JSON queryDef to XML. Review the queryDef in the pull logs with AIO_LOG_LEVEL=debug.",
-);
 E(
   "INSTANCE_PULL_SDK_CREATEQUERY_FAILED",
   "Pull failed: unable to create SDK query. Review the queryDef in the pull logs with AIO_LOG_LEVEL=debug.",

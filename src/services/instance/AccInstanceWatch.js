@@ -10,11 +10,8 @@ const { INSTANCE_WATCH_NO_DECOMPOSED_SCHEMAS, INSTANCE_WATCH_ALREADY_RUNNING } =
   codes;
 
 /**
- * Watches the files described by the `decompose` key of acc.config.json and
- * hands each edit to AccInstancePush.
- *
- * At start: getDecomposedSchemas, then _buildWatchList.
- * On a file change: AccInstancePush.push.
+ * Watches the files described by the `decompose` key of acc.config.json
+ * and hands each edit to AccInstancePush.
  *
  * @class AccInstanceWatch
  */
@@ -25,35 +22,16 @@ class AccInstanceWatch {
    */
   DEFAULT_DEBOUNCE_TIME = 300;
 
-  /** @type {AioLogger} */
-  logger;
-
-  /** @type {AccConfig} */
-  accConfig;
-
-  /** @type {string} */
-  watchPath;
-
-  /** @type {AccInstancePush} pushes each changed file */
-  accInstancePush;
-
-  /**
-   * Created by startWatching, closed by stopWatching
-   * @type {object | null}
-   */
+  /** @type {object | null} created by startWatching, closed by stopWatching */
   chokidarWatcher = null;
 
   /**
-   * One target per `decompose` entry. Patterns are relative to `watchPath` and
-   * use "/" separators.
+   * One target per `decompose` entry. Patterns are relative to `watchPath`, with "/" separators.
    * @type {Array<{pattern: string, schemaConfig: object, xpath: string}>}
    */
   watchTargets = [];
 
-  /**
-   * Whether the watcher is running
-   * @type {boolean}
-   */
+  /** @type {boolean} */
   isRunning = false;
 
   /**
@@ -121,9 +99,7 @@ class AccInstanceWatch {
       throw err;
     }
 
-    // `cwd` keeps the patterns and the emitted paths relative, so glob
-    // characters in the absolute prefix (e.g. /Users/me/my[work]/) are never
-    // read as part of a pattern.
+    // `cwd` keeps the patterns relative: glob characters in the project path are not interpreted
     const watcherOptions = {
       cwd: this.watchPath,
       persistent: true,

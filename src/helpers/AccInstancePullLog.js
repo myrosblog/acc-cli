@@ -8,68 +8,37 @@ const { DomUtil } = accSdk;
  * @class AccInstancePullLog
  */
 class AccInstancePullLog {
-  /**
-   * @type {object}
-   */
-  schemaConfig;
+  /** @type {Date} */
+  startTime = new Date();
 
-  /**
-   * @type {Date}
-   */
-  startTime;
-
-  /**
-   * @type {Date}
-   */
+  /** @type {Date} */
   endTime;
 
-  /**
-   * @type {Array<Element>}
-   */
-  elements;
+  /** @type {Array<Element>} */
+  elements = [];
 
-  /**
-   * Flat array, not nested for the moment
-   * @type {Array<Error>}
-   */
-  errors;
+  /** @type {Array<Error>} flat array, not nested for the moment */
+  errors = [];
 
-  /**
-   * Save request as JSON
-   * @type {object}
-   */
+  /** @type {object} request as JSON */
   queryDef;
 
-  /**
-   * Save request as XML, converted from this.queryDef by DomUtil.fromJSON
-   * @type {Document}
-   */
+  /** @type {Document} request as XML, converted from this.queryDef by DomUtil.fromJSON */
   queryDefXml;
 
-  /**
-   * Filenames-only of the written files
-   * @type {Array<string>}
-   */
+  /** @type {Array<string>} filenames-only of the written files */
   parsedFilenames = [];
 
-  /**
-   * Paths of the written files, relative to the download path
-   * @type {Array<string>}
-   */
+  /** @type {Array<string>} paths of the written files, relative to the download path */
   parsedPaths = [];
 
   constructor(schemaConfig) {
-    this.startTime = new Date();
-    this.elements = [];
     this.schemaConfig = schemaConfig;
-    this.errors = [];
   }
 
   /**
-   * Build a readable summary of this pull log for auditing/debugging.
-   * DOM elements and the jsdom queryDefXml document are not serializable in a
-   * readable way (jsdom internals), so they are summarized/converted here
-   * instead of being logged raw.
+   * Builds a readable summary of the log. DOM elements and documents cannot be printed as is
+   * (jsdom internals), so they are converted.
    * @returns {object} readable summary, safe to pass to logger.debug()
    */
   toLog() {
@@ -77,16 +46,14 @@ class AccInstancePullLog {
       schemaId: this.schemaConfig.schemaId,
       filename: this.schemaConfig.filename,
       startTime: this.startTime.toISOString(),
-      endTime: this.endTime ? this.endTime.toISOString() : undefined,
-      durationMs: this.endTime ? this.endTime - this.startTime : undefined,
+      endTime: this.endTime?.toISOString(),
+      durationMs: this.endTime && this.endTime - this.startTime,
       elementCount: this.elements.length,
       parsedFilenames: this.parsedFilenames,
       parsedPaths: this.parsedPaths,
       errors: this.errors.map((err) => err.message || String(err)),
       queryDef: this.queryDef,
-      queryDefXml: this.queryDefXml
-        ? DomUtil.toXMLString(this.queryDefXml)
-        : undefined,
+      queryDefXml: this.queryDefXml && DomUtil.toXMLString(this.queryDefXml),
     };
   }
 }
