@@ -45,8 +45,7 @@ class AccCache {
    */
   async getItem(key) {
     try {
-      const data = await fs.readFile(this._path(key), "utf8");
-      return data;
+      return await fs.readFile(this._path(key), "utf8");
     } catch {
       return undefined;
     }

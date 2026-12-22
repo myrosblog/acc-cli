@@ -61,30 +61,19 @@ class DomUtilAcc extends DomUtil {
   static findLastElement(startElement, xpathStr) {
     const xpath = new XPath(xpathStr);
 
-    let node = startElement;
     if (xpath.isEmpty() || xpath.isAbsolute() || xpath.isSelf()) {
       return startElement;
     }
 
-    // for each xpath chunk
-    const elements = xpath.getElements();
-    // traverse the DOM
-    while (node && elements.length > 0) {
-      const element = elements.shift();
-      const name = element.asString();
-
-      if (element.isSelf()) {
-        // "." - rester sur le même nœud
-        continue;
-      } else if (element.isParent()) {
-        // ".." - remonter au parent
-        node = node.parentNode;
-      } else if (DomUtilAcc.xpathElementIsAttribute(element)) {
-        // Attribut
+    let node = startElement;
+    for (const element of xpath.getElements()) {
+      if (!node || DomUtilAcc.xpathElementIsAttribute(element)) {
         break;
-      } else {
-        // Élément enfant
-        node = DomUtil.getFirstChildElement(node, name);
+      }
+      if (element.isParent()) {
+        node = node.parentNode;
+      } else if (!element.isSelf()) {
+        node = DomUtil.getFirstChildElement(node, element.asString());
       }
     }
 
@@ -133,14 +122,10 @@ class DomUtilAcc extends DomUtil {
    * @returns {Document} the XML built
    */
   static buildXmlFromPath(xpath, currentContent, schemaName) {
-    const parts = xpath.split("/");
     const doc = DomUtil.newDocument(schemaName); // docRoot must be the schemaName
     let current = doc.documentElement;
-    const firstIndex = 0;
-    for (let i = firstIndex; i < parts.length; i++) {
-      const el = doc.createElement(parts[i]);
-      current.appendChild(el);
-      current = el;
+    for (const name of xpath.split("/")) {
+      current = current.appendChild(doc.createElement(name));
     }
     // A CDATA section cannot carry its own terminator, and the DOM throws on it.
     // Escaping keeps the payload valid for files that legitimately contain "]]>".

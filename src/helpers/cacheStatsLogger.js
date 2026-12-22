@@ -1,3 +1,15 @@
+/** Counters logged for each cache, in display order. */
+const COUNTERS = [
+  "reads",
+  "writes",
+  "removals",
+  "clears",
+  "memoryHits",
+  "storageHits",
+  "loads",
+  "saves",
+];
+
 /**
  * Logs a snapshot of acc-js-sdk's internal cache counters for the
  * entity/option/method caches (reads, writes, hits, etc.), for auditability.
@@ -20,21 +32,11 @@ export default function logCacheStats(logger, client) {
     optionCache: client._optionCache,
   };
   for (const [name, cache] of Object.entries(caches)) {
-    if (!cache?._stats) {
+    const stats = cache?._stats;
+    if (!stats) {
       continue;
     }
-    const {
-      reads,
-      writes,
-      removals,
-      clears,
-      memoryHits,
-      storageHits,
-      loads,
-      saves,
-    } = cache._stats;
-    logger.verbose(
-      `CACHE-Stats📊 ${name} reads=${reads} writes=${writes} removals=${removals} clears=${clears} memoryHits=${memoryHits} storageHits=${storageHits} loads=${loads} saves=${saves}`,
-    );
+    const counters = COUNTERS.map((key) => `${key}=${stats[key]}`).join(" ");
+    logger.verbose(`CACHE-Stats📊 ${name} ${counters}`);
   }
 }

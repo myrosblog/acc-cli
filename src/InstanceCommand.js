@@ -61,11 +61,9 @@ export default class InstanceCommand extends BaseCommand {
     if (!alias) {
       throw new INSTANCE_ALIAS_UNRESOLVED();
     }
-    if (flags.alias) {
-      this.logger.info(`🏷️ Instance alias "${alias}" (from CLI)`);
-    } else {
-      this.logger.info(`🏷️ Instance alias "${alias}" (from config)`);
-    }
+    this.logger.info(
+      `🏷️ Instance alias "${alias}" (from ${flags.alias ? "CLI" : "config"})`,
+    );
     const resolvedFlags = { ...flags, alias };
     const client = await this.auth.login(resolvedFlags, {
       ...config.accJsSdkOptions,
