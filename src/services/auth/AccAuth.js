@@ -56,20 +56,8 @@ import {
  * @see Credentials in node_modules/@adobe/acc-js-sdk/src/client.js
  */
 class AccAuth {
-  /**
-   * @type {ConnectionParameters}
-   */
+  /** @type {ConnectionParameters} */
   connectionParameters;
-
-  /**
-   * @type {AioLogger}
-   */
-  logger;
-
-  /**
-   * @param {AioConfigAdapter} config Adobe I/O Core Config API for accessing configuration
-   */
-  config;
 
   /**
    * Creates a new AccAuth instance.
