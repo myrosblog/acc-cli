@@ -84,16 +84,17 @@ describe("helpers/DomUtilAcc", () => {
       expect(xml).to.include("<![CDATA[<p>hello</p>]]>");
     });
 
-    it("should escape the CDATA terminator in content", () => {
-      const doc = DomUtilAcc.buildXmlFromPath(
-        "data",
-        "const test = ']]>';",
-        "javascript",
-      );
+    it("should split the CDATA terminator across two sections", () => {
+      const content = "const a = ']]>'; const b = ']]]>';";
+      const doc = DomUtilAcc.buildXmlFromPath("data", content, "javascript");
 
       const xml = DomUtil.toXMLString(doc.documentElement);
-      expect(xml).to.include("]]&gt;");
-      expect(xml).to.include("const test = ");
+      expect(xml).to.equal(
+        "<javascript><data><![CDATA[const a = ']]]]><![CDATA[>'; const b = ']]]]]><![CDATA[>';]]></data></javascript>",
+      );
+      // A parser reads the adjacent sections back as the original text
+      const parsed = DomUtil.parse(xml).documentElement;
+      expect(parsed.firstElementChild.textContent).to.equal(content);
     });
   });
 

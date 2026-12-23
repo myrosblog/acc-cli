@@ -197,6 +197,7 @@ E(
   "Watch is already running. Stop the current watch before starting a new one.",
 );
 // INSTANCE push
+E("INSTANCE_PUSH_FILE_NOT_FOUND", "Push failed: file not found: %s");
 E(
   "INSTANCE_PUSH_FILE_NOT_IN_SCOPE",
   "File not part of any decomposed schema. Only files defined in 'decompose' can be pushed.",
@@ -212,6 +213,10 @@ E(
 E(
   "INSTANCE_PUSH_NO_WRITE_KEY",
   "Cannot update %s: the meta file has no value for the key %s.",
+);
+E(
+  "INSTANCE_PUSH_CONFLICT",
+  "%s was changed on the instance since the last pull (md5 in the meta file: %s, on the instance: %s). Pull it again, or overwrite it with --force.",
 );
 E("INSTANCE_PUSH_FAILED", "Failed to push the entity to the server. Cause: %s");
 E("INSTANCE_EXEC_FILE_NOT_FOUND", "Exec failed: script file not found: %s");

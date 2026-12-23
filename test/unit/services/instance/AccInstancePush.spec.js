@@ -58,15 +58,30 @@ const idKey = [{ xpath: "@id", attributeName: "id", value: "456" }];
 const scriptPath = "Admin/Config/JavaScript codes/test/integrationTest.js";
 const metaPath = "Admin/Config/JavaScript codes/test/integrationTest.meta.xml";
 
+/** Result of xtk:queryDef#ExecuteQuery: one <javascript> per attributes string */
+const makeCollection = (...entities) =>
+  DomUtil.parse(
+    `<javascript-collection>${entities.map((attributes) => `<javascript ${attributes}/>`).join("")}</javascript-collection>`,
+  ).documentElement;
+
 describe("AccInstancePush", () => {
-  let projectPath, mockClient, mockLogger, mockSpinner, accInstancePush;
+  let projectPath,
+    mockClient,
+    mockLogger,
+    mockSpinner,
+    accInstancePush,
+    executeQuery;
 
   beforeEach(() => {
     projectPath = fs.mkdtempSync(join(os.tmpdir(), "acc-push-"));
 
     mockClient = makeClient();
+    executeQuery = sinon.stub().resolves(makeCollection()); // absent by default
     mockClient.NLWS = {
-      xml: { xtkSession: { write: sinon.stub().resolves({}) } },
+      xml: {
+        xtkSession: { write: sinon.stub().resolves({}) },
+        xtkQueryDef: { create: sinon.stub().returns({ executeQuery }) },
+      },
     };
     mockClient.application = {
       getSchema: sinon.stub().resolves(makeSchema(javascriptSchemaXml)),
@@ -199,13 +214,13 @@ describe("AccInstancePush", () => {
     });
 
     it("should push the changed content to the server", async () => {
-      await accInstancePush.push(scriptPath);
+      expect(await accInstancePush.push(scriptPath)).to.be.true;
 
       expect(mockClient.NLWS.xml.xtkSession.write).to.have.been.calledOnce;
       const payload = mockClient.NLWS.xml.xtkSession.write.firstCall.args[0];
       const xml = DomUtil.toXMLString(payload.documentElement);
       expect(xml).to.include('xtkschema="xtk:javascript"');
-      expect(xml).to.include('_operation="update"');
+      expect(xml).to.include('_operation="insertOrUpdate"');
       expect(xml).to.include("// updated content");
       // Reconciled on the internal key only
       expect(xml).to.include('_key="@id"');
@@ -220,7 +235,7 @@ describe("AccInstancePush", () => {
       const pushLogSummary = mockLogger.debug.firstCall.args[0];
       expect(pushLogSummary.schemaId).to.equal("xtk:javascript");
       expect(pushLogSummary.filePath).to.equal(join(projectPath, scriptPath));
-      expect(pushLogSummary.operation).to.equal("update");
+      expect(pushLogSummary.operation).to.equal("insertOrUpdate");
       expect(pushLogSummary.payloadXml).to.equal(xml);
       expect(pushLogSummary.error).to.be.undefined;
 
@@ -230,6 +245,198 @@ describe("AccInstancePush", () => {
       expect(fs.readFileSync(distPath, "utf8")).to.equal(
         DomUtil.toXMLString(payload),
       );
+    });
+
+    it("should send the operation as is, without checking it", async () => {
+      const push = new AccInstancePush(
+        mockLogger,
+        mockClient,
+        testConfig,
+        { path: projectPath, operation: "futureOperation" },
+        () => mockSpinner,
+      );
+
+      expect(await push.push(scriptPath)).to.be.true;
+
+      const payload = mockClient.NLWS.xml.xtkSession.write.firstCall.args[0];
+      expect(payload.documentElement.getAttribute("_operation")).to.equal(
+        "futureOperation",
+      );
+      expect(mockLogger.debug.firstCall.args[0].operation).to.equal(
+        "futureOperation",
+      );
+    });
+
+    describe("with a label in the schema", () => {
+      beforeEach(() => {
+        mockClient.application.getSchema.resolves(
+          makeSchema(
+            javascriptSchemaXml.replace(
+              `<attribute name="id"`,
+              `<attribute name="label" type="string"/><attribute name="id"`,
+            ),
+          ),
+        );
+        fs.outputFileSync(
+          join(projectPath, metaPath),
+          `<javascript id="456" label="Meta label" name="integrationTest" namespace="test"><data/></javascript>`,
+        );
+      });
+
+      it("should send back the label of the instance", async () => {
+        executeQuery.resolves(
+          makeCollection('id="456" label="My &amp; label"'),
+        );
+
+        expect(await accInstancePush.push(scriptPath)).to.be.true;
+
+        const { create } = mockClient.NLWS.xml.xtkQueryDef;
+        expect(create).to.have.been.calledOnce;
+        const queryDef = DomUtil.toXMLString(create.firstCall.args[0]);
+        expect(queryDef).to.include('expr="@label"');
+        // Selected together, the server leaves the label out
+        expect(queryDef).to.not.include('expr="@md5"');
+        const payload = mockClient.NLWS.xml.xtkSession.write.firstCall.args[0];
+        expect(payload.documentElement.getAttribute("label")).to.equal(
+          "My & label",
+        );
+      });
+
+      it("should leave the label of a created entity to the server", async () => {
+        expect(await accInstancePush.push(scriptPath)).to.be.true;
+
+        const payload = mockClient.NLWS.xml.xtkSession.write.firstCall.args[0];
+        expect(payload.documentElement.hasAttribute("label")).to.be.false;
+      });
+    });
+
+    it("should not read the instance without md5 nor label", async () => {
+      const metaBefore = fs.readFileSync(join(projectPath, metaPath), "utf8");
+
+      expect(await accInstancePush.push(scriptPath)).to.be.true;
+
+      expect(mockClient.NLWS.xml.xtkQueryDef.create).to.not.have.been.called;
+      expect(fs.readFileSync(join(projectPath, metaPath), "utf8")).to.equal(
+        metaBefore,
+      );
+    });
+
+    describe("with an md5 in the meta file", () => {
+      const metaXml = `<javascript id="456" md5="AAA" name="integrationTest" namespace="test"><data/></javascript>`;
+      const readMeta = () =>
+        fs.readFileSync(join(projectPath, metaPath), "utf8");
+
+      beforeEach(() => {
+        fs.outputFileSync(join(projectPath, metaPath), metaXml);
+      });
+
+      it("should push when the instance has the same md5, then save the new one", async () => {
+        executeQuery
+          .onFirstCall()
+          .resolves(makeCollection('id="456" md5="AAA"'))
+          .onSecondCall()
+          .resolves(makeCollection('id="456" md5="BBB"'));
+
+        expect(await accInstancePush.push(scriptPath)).to.be.true;
+
+        const { create } = mockClient.NLWS.xml.xtkQueryDef;
+        const queryDef = DomUtil.toXMLString(create.firstCall.args[0]);
+        expect(queryDef).to.include('schema="xtk:javascript"');
+        expect(queryDef).to.include('expr="@md5"');
+        expect(queryDef).to.include(`expr="@id = '456'"`);
+        // Only the md5 changes
+        expect(readMeta()).to.equal(metaXml.replace("AAA", "BBB"));
+        expect(mockLogger.debug.firstCall.args[0]).to.include({
+          metaMd5: "AAA",
+          serverMd5: "AAA",
+        });
+      });
+
+      it("should stop when the entity was changed on the instance", async () => {
+        executeQuery.resolves(makeCollection('id="456" md5="CCC"'));
+
+        expect(await accInstancePush.push(scriptPath)).to.be.false;
+
+        expect(mockClient.NLWS.xml.xtkSession.write).to.not.have.been.called;
+        expect(readMeta()).to.equal(metaXml);
+        expect(mockLogger.error).to.have.been.calledWithMatch(
+          /456 was changed on the instance.*AAA.*CCC.*--force/,
+        );
+        expect(mockLogger.debug.firstCall.args[0].serverMd5).to.equal("CCC");
+      });
+
+      it("should stop when the instance no longer has an md5", async () => {
+        executeQuery.resolves(makeCollection('id="456"'));
+
+        expect(await accInstancePush.push(scriptPath)).to.be.false;
+
+        expect(mockLogger.error).to.have.been.calledWithMatch(
+          /on the instance: none/,
+        );
+      });
+
+      it("should report a failed read of the instance without writing", async () => {
+        executeQuery.rejects(new Error("read timeout"));
+
+        expect(await accInstancePush.push(scriptPath)).to.be.false;
+
+        expect(mockClient.NLWS.xml.xtkSession.write).to.not.have.been.called;
+        expect(mockLogger.error).to.have.been.calledWithMatch(/read timeout/);
+      });
+
+      it("should overwrite with force, and warn", async () => {
+        executeQuery
+          .onFirstCall()
+          .resolves(makeCollection('id="456" md5="CCC"'))
+          .onSecondCall()
+          .resolves(makeCollection('id="456" md5="BBB"'));
+        const push = new AccInstancePush(
+          mockLogger,
+          mockClient,
+          testConfig,
+          { path: projectPath, force: true },
+          () => mockSpinner,
+        );
+
+        expect(await push.push(scriptPath)).to.be.true;
+
+        expect(mockClient.NLWS.xml.xtkSession.write).to.have.been.calledOnce;
+        expect(mockLogger.warn).to.have.been.calledWithMatch(
+          /Overwriting with --force/,
+        );
+        expect(readMeta()).to.include('md5="BBB"');
+      });
+
+      it("should create an absent entity without a conflict", async () => {
+        executeQuery
+          .onSecondCall()
+          .resolves(makeCollection('id="456" md5="BBB"'));
+
+        expect(await accInstancePush.push(scriptPath)).to.be.true;
+
+        expect(readMeta()).to.include('md5="BBB"');
+      });
+
+      it("should keep the meta file when the entity is absent after the write", async () => {
+        expect(await accInstancePush.push(scriptPath)).to.be.true;
+
+        expect(readMeta()).to.equal(metaXml);
+      });
+
+      it("should only warn when the md5 cannot be read after the write", async () => {
+        executeQuery
+          .onFirstCall()
+          .resolves(makeCollection('id="456" md5="AAA"'))
+          .onSecondCall()
+          .rejects(new Error("read timeout"));
+
+        expect(await accInstancePush.push(scriptPath)).to.be.true;
+
+        expect(mockLogger.warn).to.have.been.calledWithMatch(
+          /was pushed, but the md5 .* read timeout/,
+        );
+        expect(readMeta()).to.equal(metaXml);
+      });
     });
 
     it("should push a composite key as _key and both attributes", async () => {
@@ -309,7 +516,7 @@ describe("AccInstancePush", () => {
         </schema>`),
       );
 
-      await accInstancePush.push(scriptPath);
+      expect(await accInstancePush.push(scriptPath)).to.be.false;
 
       expect(mockClient.NLWS.xml.xtkSession.write).to.not.have.been.called;
       expect(mockLogger.warn).to.have.been.calledWithMatch(/is an XML element/);
@@ -320,7 +527,7 @@ describe("AccInstancePush", () => {
       const deliveryPath = "Campaign Management/Deliveries/DM42.html";
       fs.outputFileSync(join(projectPath, deliveryPath), "<p>orphan</p>");
 
-      await accInstancePush.push(deliveryPath);
+      expect(await accInstancePush.push(deliveryPath)).to.be.false;
 
       expect(mockClient.NLWS.xml.xtkSession.write).to.not.have.been.called;
       expect(mockLogger.error).to.have.been.calledWithMatch({
@@ -331,7 +538,7 @@ describe("AccInstancePush", () => {
     it("should report a failed push without throwing", async () => {
       mockClient.NLWS.xml.xtkSession.write.rejects(new Error("SOAP down"));
 
-      await accInstancePush.push(scriptPath);
+      expect(await accInstancePush.push(scriptPath)).to.be.false;
 
       expect(mockLogger.error).to.have.been.calledWithMatch(
         /Failed to push integrationTest.js/,
@@ -344,7 +551,7 @@ describe("AccInstancePush", () => {
     it("should skip a file outside the decompose configuration", async () => {
       fs.writeFileSync(join(projectPath, "notWatched.js"), "// noise");
 
-      await accInstancePush.push("notWatched.js");
+      expect(await accInstancePush.push("notWatched.js")).to.be.false;
 
       expect(mockClient.NLWS.xml.xtkSession.write).to.not.have.been.called;
       expect(mockLogger.error).to.have.been.calledWithMatch({
@@ -354,7 +561,7 @@ describe("AccInstancePush", () => {
   });
 
   describe("build", () => {
-    it("should build the update payload with the content and the key", () => {
+    it("should build the write payload with the content and the key", () => {
       const { payloadDocument } = accInstancePush.build(
         join(projectPath, "cus", "myScript.js"),
         "data",
@@ -366,7 +573,7 @@ describe("AccInstancePush", () => {
       const xml = DomUtil.toXMLString(payloadDocument);
       expect(payloadDocument.documentElement.tagName).to.equal("javascript");
       expect(xml).to.include('xtkschema="xtk:javascript"');
-      expect(xml).to.include('_operation="update"');
+      expect(xml).to.include('_operation="insertOrUpdate"');
       expect(xml).to.include('_key="@id"');
       expect(xml).to.include('id="456"');
       expect(xml).to.include("<data><![CDATA[// code]]></data>");

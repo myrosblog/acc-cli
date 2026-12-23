@@ -112,9 +112,13 @@ class DomUtilAcc extends DomUtil {
     for (const name of xpath.split("/")) {
       current = current.appendChild(doc.createElement(name));
     }
-    // "]]>" would close the CDATA section, and the DOM throws on it
-    const safeContent = currentContent.replaceAll("]]>", "]]&gt;");
-    current.appendChild(doc.createCDATASection(safeContent));
+    // CDATA is not decoded: "]]>" is split across two sections, as "]]&gt;" would be stored as is
+    const chunks = currentContent.split("]]>");
+    chunks.forEach((chunk, index) => {
+      const opening = index > 0 ? ">" : "";
+      const closing = index < chunks.length - 1 ? "]]" : "";
+      current.appendChild(doc.createCDATASection(opening + chunk + closing));
+    });
     return doc;
   }
 

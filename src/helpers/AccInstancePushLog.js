@@ -24,8 +24,14 @@ class AccInstancePushLog {
   /** @type {Array<{xpath: string, attributeName: string, value: string}>} reconciliation key written to the payload */
   keyValues;
 
-  /** @type {string} xtk:session#Write operation, e.g. "update" */
+  /** @type {string} xtk:session#Write operation, e.g. "insertOrUpdate" */
   operation;
+
+  /** @type {string} md5 of the meta file, i.e. of the last pull or push */
+  metaMd5;
+
+  /** @type {string} md5 on the instance before the write, undefined when the entity is absent */
+  serverMd5;
 
   /** @type {Document} rebuilt entity document sent to the server */
   payloadXml;
@@ -52,6 +58,8 @@ class AccInstancePushLog {
       xpath: this.xpath,
       operation: this.operation,
       keyValues: this.keyValues,
+      metaMd5: this.metaMd5,
+      serverMd5: this.serverMd5,
       startTime: this.startTime.toISOString(),
       endTime: this.endTime?.toISOString(),
       durationMs: this.endTime && this.endTime - this.startTime,
