@@ -165,7 +165,7 @@ Quality gates:
 
 ### Commits & pull requests
 
-- Use **Conventional Commits** keywords whitelist (controlled by `./.githooks/commit-msg`)
+- Use **Conventional Commits** (controlled by commitlint with its standard rules, see `commitlint` in `./package.json`)
 - All changes land through a GitHub **pull request** (no direct push to `main`).
 
 ## Knowledge

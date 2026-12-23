@@ -101,6 +101,8 @@
   },
   "devDependencies": {
     "@adobe/eslint-config-aio-lib-config": "^5.0.0",
+    "@commitlint/cli": "^20.5.3",
+    "@commitlint/config-conventional": "^20.5.3",
     "c8": "^11.0.0",
     "chai": "^6.2.2",
     "chai-as-promised": "^8.0.2",
@@ -125,5 +127,10 @@
   "bugs": {
     "url": "https://github.com/myrosblog/acc-cli/issues"
   },
-  "homepage": "https://myrosblog.com/adobe-campaign/acc-cli"
+  "homepage": "https://myrosblog.com/adobe-campaign/acc-cli",
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
+    ]
+  }
 }
