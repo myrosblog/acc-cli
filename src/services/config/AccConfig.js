@@ -1,5 +1,5 @@
 // npm
-import fs from "fs-extra";
+import fs from "node:fs";
 import path from "node:path";
 import Ajv from "ajv";
 import hjson from "hjson";
@@ -31,7 +31,9 @@ export const CONFIG_FILENAME = "acc.config.json";
  * @returns {object} the parsed JSON schema
  */
 const readValidator = (filename) =>
-  fs.readJsonSync(path.join(srcDir, "validators", filename));
+  JSON.parse(
+    fs.readFileSync(path.join(srcDir, "validators", filename), "utf8"),
+  );
 
 /**
  * Project configuration (acc.config.json): loads it, validates it against the

@@ -1,13 +1,16 @@
 // npm
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
-import fs from "fs-extra";
+import fs from "node:fs";
 import { expect } from "chai";
 import Ajv from "ajv";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const queryDefSchema = fs.readJsonSync(
-  join(__dirname, "../../../src/validators/queryDef.json"),
+const queryDefSchema = JSON.parse(
+  fs.readFileSync(
+    join(__dirname, "../../../src/validators/queryDef.json"),
+    "utf8",
+  ),
 );
 
 describe("validators/queryDef.json", () => {

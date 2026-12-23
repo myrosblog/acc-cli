@@ -1,8 +1,8 @@
 // node
+import fs from "node:fs";
 import { join } from "node:path";
 // npm
 import { expect } from "chai";
-import fs from "fs-extra";
 import tmp from "tmp";
 // acc
 import { codes } from "../../../src/helpers/AccErrors.js";

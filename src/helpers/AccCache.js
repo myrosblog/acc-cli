@@ -1,4 +1,4 @@
-import fs from "fs-extra";
+import fs from "node:fs";
 import path from "node:path";
 // acc
 import { codes } from "./AccErrors.js";
@@ -19,7 +19,7 @@ class AccCache {
       throw new CACHE_CONSTR_DIR_MISSING();
     }
     this.dir = dir;
-    fs.ensureDirSync(dir);
+    fs.mkdirSync(dir, { recursive: true });
   }
 
   /**
@@ -41,7 +41,7 @@ class AccCache {
    */
   async getItem(key) {
     try {
-      return await fs.readFile(this._path(key), "utf8");
+      return await fs.promises.readFile(this._path(key), "utf8");
     } catch {
       return undefined;
     }
@@ -54,7 +54,7 @@ class AccCache {
    * @param {string} value - Text to cache
    */
   async setItem(key, value) {
-    await fs.writeFile(this._path(key), value, "utf8");
+    await fs.promises.writeFile(this._path(key), value, "utf8");
   }
 
   /**
@@ -64,7 +64,7 @@ class AccCache {
    */
   async removeItem(key) {
     try {
-      await fs.remove(this._path(key));
+      await fs.promises.rm(this._path(key), { force: true });
     } catch {}
   }
 }

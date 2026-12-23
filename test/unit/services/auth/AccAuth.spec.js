@@ -1,7 +1,7 @@
 // npm
 import { expect } from "chai";
 import sinon from "sinon";
-import fs from "fs-extra";
+import fs from "node:fs";
 import tmp from "tmp";
 // sdk
 import { ConnectionParameters } from "@adobe/acc-js-sdk/src/client.js";
@@ -1075,7 +1075,7 @@ describe("AccAuth", function () {
     });
 
     afterEach(function () {
-      files.forEach((file) => fs.removeSync(file));
+      files.forEach((file) => fs.rmSync(file, { force: true }));
     });
 
     it("should load the Developer Console JSON and store it unchanged", async function () {

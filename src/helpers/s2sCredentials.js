@@ -1,5 +1,5 @@
 // npm
-import fs from "fs-extra";
+import fs from "node:fs";
 // acc
 import { codes } from "./AccErrors.js";
 const {

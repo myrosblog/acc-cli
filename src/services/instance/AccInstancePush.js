@@ -1,5 +1,5 @@
 // npm
-import fs from "fs-extra";
+import fs from "node:fs";
 import path from "node:path";
 import chalk from "chalk";
 // sdk
@@ -13,6 +13,7 @@ import {
   getDecomposedSchemas,
   toPosixPath,
 } from "../../helpers/watchTargets.js";
+import { writeFileWithDirs } from "../../helpers/writeFileWithDirs.js";
 import { formatKeyValues, getWriteKey } from "../../helpers/writeKey.js";
 import { codes, wrapSdkError } from "../../helpers/AccErrors.js";
 const {
@@ -483,7 +484,7 @@ class AccInstancePush {
     }
 
     // save the payload before the SOAP call, for troubleshooting
-    fs.outputFileSync(distPath, DomUtil.toXMLString(payloadDocument));
+    writeFileWithDirs(distPath, DomUtil.toXMLString(payloadDocument));
     this.logger.verbose(`Payload written to ${distPath}`);
 
     return { payloadDocument, distPath };

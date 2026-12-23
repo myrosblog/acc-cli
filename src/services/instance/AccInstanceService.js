@@ -1,5 +1,5 @@
 // npm
-import fs from "fs-extra";
+import fs from "node:fs";
 import chalk from "chalk";
 // acc
 import { withSpinner } from "../../helpers/withSpinner.js";

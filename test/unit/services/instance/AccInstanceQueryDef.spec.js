@@ -1,5 +1,5 @@
 // npm
-import fs from "fs-extra";
+import fs from "node:fs";
 import { expect } from "chai";
 import sinon from "sinon";
 // sdk
