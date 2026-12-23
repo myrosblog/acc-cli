@@ -28,6 +28,7 @@ import "./unit/helpers/filenameTemplate.spec.js";
 import "./unit/helpers/withSpinner.spec.js";
 import "./unit/helpers/s2sCredentials.spec.js";
 import "./unit/helpers/watchTargets.spec.js";
+import "./unit/helpers/writeFileWithDirs.spec.js";
 import "./unit/helpers/writeKey.spec.js";
 import "./unit/helpers/AccInstancePullLog.spec.js";
 import "./unit/helpers/AccInstancePushLog.spec.js";

@@ -1,5 +1,5 @@
 // node
-import fs from "fs-extra";
+import fs from "node:fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 // npm
@@ -679,8 +679,9 @@ describe("AccInstancePull", () => {
         nmsDeliveryMappingsRecipientAndSubscribe,
       );
 
-      // Stub fs.outputFileSync to avoid real disk writes in test
-      sinon.stub(fs, "outputFileSync");
+      // no disk write
+      sinon.stub(fs, "mkdirSync");
+      sinon.stub(fs, "writeFileSync");
 
       await instance.pull(false); // isPreview = false
 
@@ -719,7 +720,7 @@ describe("AccInstancePull", () => {
           pathFull,
           "Administration/Configuration/SQL scripts/xtk/createdb.sql.sql",
         );
-        const fileExists = await fs.pathExists(fileRaw);
+        const fileExists = fs.existsSync(fileRaw);
         expect(fileExists).to.be.true;
         const content = fs.readFileSync(fileRaw, "utf8");
         expect(content).to.contain(
@@ -754,7 +755,7 @@ describe("AccInstancePull", () => {
           pathFull,
           "Campaign Management/Deliveries/DM554.html",
         );
-        const fileExists = await fs.pathExists(fileRaw);
+        const fileExists = fs.existsSync(fileRaw);
         expect(fileExists).to.be.true;
         const content = fs.readFileSync(fileRaw, "utf8");
         expect(content).to.contain(`<delivery xtkschema="nms:delivery"`); // main element + attribute
@@ -783,7 +784,7 @@ describe("AccInstancePull", () => {
           pathFull,
           "Administration/Configuration/Data schemas/nms/delivery.xml",
         );
-        const fileExists = await fs.pathExists(fileRaw);
+        const fileExists = fs.existsSync(fileRaw);
         expect(fileExists).to.be.true;
         const content = fs.readFileSync(fileRaw, "utf8");
         expect(content).to.contain(
@@ -810,13 +811,13 @@ describe("AccInstancePull", () => {
           pathFull,
           "Administration/Configuration/SQL scripts/xtk/createdb.sql.sql",
         );
-        const fileSqlExists = await fs.pathExists(fileSql);
+        const fileSqlExists = fs.existsSync(fileSql);
         expect(fileSqlExists).to.be.true;
         const fileMeta = join(
           pathFull,
           "/Administration/Configuration/SQL scripts/xtk/createdb.sql.meta.xml",
         );
-        const fileMetaExists = await fs.pathExists(fileMeta);
+        const fileMetaExists = fs.existsSync(fileMeta);
         expect(fileMetaExists).to.be.true;
         const contentSql = fs.readFileSync(fileSql, "utf8");
         const contentMeta = fs.readFileSync(fileMeta, "utf8");
@@ -887,15 +888,15 @@ describe("AccInstancePull", () => {
         // html
         const basename = "Campaign Management/Deliveries/DM554";
         const fileHtml = join(pathFull, basename + ".html");
-        const fileHtmlExists = await fs.pathExists(fileHtml);
+        const fileHtmlExists = fs.existsSync(fileHtml);
         expect(fileHtmlExists).to.be.true;
         // text
         const fileText = join(pathFull, basename + ".txt");
-        const fileTextExists = await fs.pathExists(fileText);
+        const fileTextExists = fs.existsSync(fileText);
         expect(fileTextExists).to.be.true;
         // meta
         const fileMeta = join(pathFull, basename + ".meta.xml");
-        const fileMetaExists = await fs.pathExists(fileMeta);
+        const fileMetaExists = fs.existsSync(fileMeta);
         expect(fileMetaExists).to.be.true;
 
         // contents
@@ -939,13 +940,13 @@ describe("AccInstancePull", () => {
           "Resources/Campaign Management/Personalization blocks/SubscriptionLink";
 
         const fileHtml = join(pathFull, basename + ".html");
-        const fileHtmlExists = await fs.pathExists(fileHtml);
+        const fileHtmlExists = fs.existsSync(fileHtml);
         expect(fileHtmlExists).to.be.true;
         const fileText = join(pathFull, basename + ".txt");
-        const fileTextExists = await fs.pathExists(fileText);
+        const fileTextExists = fs.existsSync(fileText);
         expect(fileTextExists).to.be.true;
         const fileMeta = join(pathFull, basename + ".meta.xml");
-        const fileMetaExists = await fs.pathExists(fileMeta);
+        const fileMetaExists = fs.existsSync(fileMeta);
         expect(fileMetaExists).to.be.true;
         const contentHtml = fs.readFileSync(fileHtml, "utf8");
         const contentText = fs.readFileSync(fileText, "utf8");
@@ -981,7 +982,6 @@ describe("AccInstancePull", () => {
         configDefaultFull,
         optionsFull,
       );
-      sinon.stub(fs, "outputFileSync"); // no disk write
 
       // xtkSqlCreatedb has a <data> element, target it without '@' prefix
       const schemaConfig = {

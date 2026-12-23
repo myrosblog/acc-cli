@@ -1,5 +1,4 @@
 import path from "node:path";
-import { minimatch } from "minimatch";
 
 /**
  * Glob pattern of a decomposed file, with the schema and xpath it comes from.
@@ -65,6 +64,20 @@ export function toPosixPath(filePath) {
 }
 
 /**
+ * Converts a pattern of templateToGlob into a RegExp: "*" stays within one folder,
+ * any other character is literal.
+ *
+ * @param {string} pattern - Glob pattern, "*" is its only wildcard
+ * @returns {RegExp} Expression matching the whole path
+ */
+export function globToRegExp(pattern) {
+  const literals = pattern
+    .split("*")
+    .map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`^${literals.join("[^/]+")}$`);
+}
+
+/**
  * Finds the watch targets whose pattern matches a changed file.
  *
  * @param {Array<WatchTarget>} watchTargets - the targets to search
@@ -73,5 +86,7 @@ export function toPosixPath(filePath) {
  */
 export function findMatchingTargets(watchTargets, filePath) {
   const posixPath = toPosixPath(filePath);
-  return watchTargets.filter((target) => minimatch(posixPath, target.pattern));
+  return watchTargets.filter((target) =>
+    globToRegExp(target.pattern).test(posixPath),
+  );
 }

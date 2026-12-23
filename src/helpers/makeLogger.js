@@ -1,6 +1,6 @@
 // npm
+import fs from "node:fs";
 import path from "node:path";
-import fs from "fs-extra";
 import winston from "winston";
 // sdk
 import AioLogger from "@adobe/aio-lib-core-logging";
@@ -38,7 +38,7 @@ export default function makeLogger(cacheDir) {
 
   if (cacheDir && process.env.ACC_NO_FILE_LOG !== "1") {
     // winston's File transport does not create parent dirs.
-    fs.ensureDirSync(cacheDir);
+    fs.mkdirSync(cacheDir, { recursive: true });
     transports.push(
       new winston.transports.File({
         level: "silly", // always capture the full trace, whatever the console level

@@ -2,7 +2,7 @@
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import os from "os";
-import fs from "fs-extra";
+import fs from "node:fs";
 import sinon from "sinon";
 // acc
 import BaseCommand from "../src/BaseCommand.js";

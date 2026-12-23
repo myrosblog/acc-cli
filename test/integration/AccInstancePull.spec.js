@@ -1,5 +1,5 @@
 // node
-import fs from "fs-extra";
+import fs from "node:fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 // npm
@@ -264,7 +264,13 @@ describe("AccInstancePull.integration", () => {
     optionsFull = { path: pathFull };
     mockLogger = makeLogger();
     mockSpinner = () => makeSpinner();
-    sinon.stub(fs, "outputFileSync");
+    // no disk write
+    sinon.stub(fs, "mkdirSync");
+    sinon.stub(fs, "writeFileSync");
+  });
+
+  afterEach(() => {
+    sinon.restore();
   });
 
   it("all config schemas must be covered with fixtures", async () => {

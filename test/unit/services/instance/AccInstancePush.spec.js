@@ -1,5 +1,5 @@
 // node
-import fs from "fs-extra";
+import fs from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
 // npm
@@ -15,6 +15,7 @@ import {
   makeSchema,
 } from "../../../helpers.js";
 // acc
+import { writeFileWithDirs } from "../../../../src/helpers/writeFileWithDirs.js";
 import AccInstancePush from "../../../../src/services/instance/AccInstancePush.js";
 
 const testConfig = {
@@ -101,7 +102,7 @@ describe("AccInstancePush", () => {
   });
 
   afterEach(() => {
-    fs.removeSync(projectPath);
+    fs.rmSync(projectPath, { recursive: true, force: true });
     sinon.restore();
   });
 
@@ -206,11 +207,11 @@ describe("AccInstancePush", () => {
 
   describe("push", () => {
     beforeEach(() => {
-      fs.outputFileSync(
+      writeFileWithDirs(
         join(projectPath, metaPath),
         `<javascript id="456" name="integrationTest" namespace="test"><data></data></javascript>`,
       );
-      fs.outputFileSync(join(projectPath, scriptPath), "// updated content");
+      writeFileWithDirs(join(projectPath, scriptPath), "// updated content");
     });
 
     it("should push the changed content to the server", async () => {
@@ -277,7 +278,7 @@ describe("AccInstancePush", () => {
             ),
           ),
         );
-        fs.outputFileSync(
+        writeFileWithDirs(
           join(projectPath, metaPath),
           `<javascript id="456" label="Meta label" name="integrationTest" namespace="test"><data/></javascript>`,
         );
@@ -327,7 +328,7 @@ describe("AccInstancePush", () => {
         fs.readFileSync(join(projectPath, metaPath), "utf8");
 
       beforeEach(() => {
-        fs.outputFileSync(join(projectPath, metaPath), metaXml);
+        writeFileWithDirs(join(projectPath, metaPath), metaXml);
       });
 
       it("should push when the instance has the same md5, then save the new one", async () => {
@@ -461,7 +462,7 @@ describe("AccInstancePush", () => {
     });
 
     it("should report a meta file that cannot supply the key", async () => {
-      fs.outputFileSync(
+      writeFileWithDirs(
         join(projectPath, metaPath),
         `<javascript name="integrationTest" namespace="test"><data></data></javascript>`,
       );
@@ -525,7 +526,7 @@ describe("AccInstancePush", () => {
 
     it("should stop before pushing when the meta file is missing", async () => {
       const deliveryPath = "Campaign Management/Deliveries/DM42.html";
-      fs.outputFileSync(join(projectPath, deliveryPath), "<p>orphan</p>");
+      writeFileWithDirs(join(projectPath, deliveryPath), "<p>orphan</p>");
 
       expect(await accInstancePush.push(deliveryPath)).to.be.false;
 

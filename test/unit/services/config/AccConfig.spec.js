@@ -1,8 +1,8 @@
 // node
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "url";
 // npm
-import fs from "fs-extra";
 import { expect } from "chai";
 import hjson from "hjson";
 import tmp from "tmp";
@@ -82,7 +82,7 @@ describe("AccAuth", function () {
         const configJson = {
           schemas: [{ schemaId: "nms:delivery", filename: "{@name}.meta.xml" }],
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);
@@ -106,7 +106,7 @@ describe("AccAuth", function () {
             },
           ],
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);
@@ -138,7 +138,7 @@ describe("AccAuth", function () {
             },
           ],
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);
@@ -159,7 +159,7 @@ describe("AccAuth", function () {
             },
           ],
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);
@@ -185,7 +185,7 @@ describe("AccAuth", function () {
           alias: "prod",
           schemas: [{ schemaId: "nms:delivery", filename: "{@name}.meta.xml" }],
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);
@@ -197,7 +197,7 @@ describe("AccAuth", function () {
         const configJson = {
           schemas: [{ schemaId: "nms:delivery", filename: "{@name}.meta.xml" }],
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);
@@ -248,7 +248,7 @@ describe("AccAuth", function () {
 
       it("should not modify a pre-existing config when an alias is given", () => {
         const content = `{"schemas": [{ "schemaId": "nms:delivery", "filename": "{@name}.meta.xml" }]}`;
-        fs.outputFileSync(tmpConfigPath, content);
+        fs.writeFileSync(tmpConfigPath, content);
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath, "prod");
@@ -278,7 +278,7 @@ describe("AccAuth", function () {
     { "schemaId": "nms:delivery", "filename": "{@name}.meta.xml", },
   ],
 }`;
-        fs.outputFileSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, configJson);
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);
@@ -295,7 +295,7 @@ describe("AccAuth", function () {
     { "schemaId": "nms:delivery", "filename": "{@name}.meta.xml" },,
   ]
 }`;
-        fs.outputFileSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, configJson);
         const config = new AccConfig(logger, tmpConfigPath);
         try {
           config.init(tmpConfigPath);
@@ -308,7 +308,7 @@ describe("AccAuth", function () {
 
       it("should throw CONFIG_PARSE_ERROR when config file has unclosed array", () => {
         const configJson = `{"schemas": [{ "schemaId": "nms:delivery", "filename": "{@name}.meta.xml" }}`;
-        fs.outputFileSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, configJson);
         const config = new AccConfig(logger, tmpConfigPath);
         try {
           config.init(tmpConfigPath);
@@ -330,7 +330,7 @@ describe("AccAuth", function () {
             extraHttpHeaders: { "X-Foo": "bar" },
           },
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);
@@ -343,7 +343,7 @@ describe("AccAuth", function () {
           schemas: [{ schemaId: "nms:delivery", filename: "{@name}.meta.xml" }],
           "acc-js-sdk": { timeout: "nope" },
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
         const config = new AccConfig(logger, tmpConfigPath);
         try {
           config.init(tmpConfigPath);
@@ -364,7 +364,7 @@ describe("AccAuth", function () {
             ],
             "acc-js-sdk": { [forbidden]: {} },
           };
-          fs.writeJsonSync(tmpConfigPath, configJson);
+          fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
           const config = new AccConfig(logger, tmpConfigPath);
           try {
             config.init(tmpConfigPath);
@@ -382,7 +382,7 @@ describe("AccAuth", function () {
             { schemaId: "nms:delivery", filename: "{@name}.meta.xml" },
           ],
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
         const config = new AccConfig(logger, tmpConfigPath);
         try {
           config.init(tmpConfigPath);
@@ -402,7 +402,7 @@ describe("AccAuth", function () {
             filename: "{@name}.meta.xml",
           },
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
         const config = new AccConfig(logger, tmpConfigPath);
         try {
           config.init(tmpConfigPath);
@@ -419,7 +419,7 @@ describe("AccAuth", function () {
             { schemaIdTYPO: "nms:delivery", filename: "{@name}.meta.xml" },
           ],
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
         const config = new AccConfig(logger, tmpConfigPath);
         try {
           config.init(tmpConfigPath);
@@ -438,7 +438,7 @@ describe("AccAuth", function () {
             { schemaId: "nms:delivery", filenameTYPO: "{@name}.meta.xml" },
           ],
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
         const config = new AccConfig(logger, tmpConfigPath);
         try {
           config.init(tmpConfigPath);
@@ -456,7 +456,7 @@ describe("AccAuth", function () {
           schemas: [{ schemaId: "nms:delivery", filename: "{@name}.meta.xml" }],
           "acc-js-sdk": { traceAPICalls: true },
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);
@@ -469,7 +469,7 @@ describe("AccAuth", function () {
           schemas: [{ schemaId: "nms:delivery", filename: "{@name}.meta.xml" }],
           // no "acc-js-sdk" key
         };
-        fs.writeJsonSync(tmpConfigPath, configJson);
+        fs.writeFileSync(tmpConfigPath, JSON.stringify(configJson));
 
         const config = new AccConfig(logger, tmpConfigPath);
         config.init(tmpConfigPath);

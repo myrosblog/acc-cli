@@ -4,6 +4,7 @@ import {
   buildWatchTargets,
   findMatchingTargets,
   getDecomposedSchemas,
+  globToRegExp,
   templateToGlob,
   toPosixPath,
 } from "../../../src/helpers/watchTargets.js";
@@ -138,6 +139,31 @@ describe("helpers/watchTargets", () => {
       expect(toPosixPath(join("Admin", "Config", "a.js"))).to.equal(
         "Admin/Config/a.js",
       );
+    });
+  });
+
+  describe("globToRegExp", () => {
+    it("should treat every character but * as literal", () => {
+      const folder = "Promo [x] (a+b) {c} $1 ^d|e? \\f";
+      const regExp = globToRegExp(`${folder}/*.js`);
+
+      expect(regExp.test(`${folder}/a.js`)).to.be.true;
+      expect(regExp.test("Promo x (a+b) {c} $1 ^d|e? \\f/a.js")).to.be.false;
+      expect(regExp.test(`${folder}/a_js`)).to.be.false;
+    });
+
+    it("should match the whole path", () => {
+      const regExp = globToRegExp("path/*.js");
+
+      expect(regExp.test("other/path/a.js")).to.be.false;
+      expect(regExp.test("path/a.js.xml")).to.be.false;
+    });
+
+    it("should match a name starting with a dot, but not an empty name", () => {
+      const regExp = globToRegExp("path/*.js");
+
+      expect(regExp.test("path/.foo.js")).to.be.true;
+      expect(regExp.test("path/.js")).to.be.false;
     });
   });
 

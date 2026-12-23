@@ -1,5 +1,4 @@
 // npm
-import fs from "fs-extra";
 import path from "node:path";
 import chalk from "chalk";
 // sdk
@@ -20,6 +19,7 @@ import {
   computeFilename,
   getTemplateAttributes,
 } from "../../helpers/filenameTemplate.js";
+import { writeFileWithDirs } from "../../helpers/writeFileWithDirs.js";
 
 /**
  * Pulls the schemas of acc.config.json in batches through xtk:queryDef.
@@ -275,7 +275,7 @@ class AccInstancePull {
     );
     const write = (relativePath, content) => {
       if (!isPreview) {
-        fs.outputFileSync(path.join(this.downloadPath, relativePath), content);
+        writeFileWithDirs(path.join(this.downloadPath, relativePath), content);
       }
     };
 

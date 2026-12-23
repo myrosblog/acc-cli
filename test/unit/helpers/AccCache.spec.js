@@ -1,5 +1,5 @@
 // npm
-import fs from "fs-extra";
+import fs from "node:fs";
 import path from "path";
 import { expect } from "chai";
 import tmp from "tmp";
@@ -33,7 +33,7 @@ describe("AccCache", function () {
     });
 
     it("should keep an existing cache directory intact", () => {
-      fs.outputFileSync(path.join(dir, "keep.json"), "kept");
+      fs.writeFileSync(path.join(dir, "keep.json"), "kept");
 
       const cache = new AccCache(dir);
 
@@ -119,12 +119,12 @@ describe("AccCache", function () {
     it("should not throw when the removal itself fails", async () => {
       const cache = new AccCache(dir);
       // A file in place of the cache directory makes the removal fail (ENOTDIR).
-      fs.removeSync(dir);
+      fs.rmSync(dir, { recursive: true });
       fs.writeFileSync(dir, "not a directory");
 
       await expect(cache.removeItem("foo")).to.be.fulfilled;
 
-      fs.removeSync(dir);
+      fs.rmSync(dir, { recursive: true });
     });
   });
 });
