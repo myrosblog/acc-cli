@@ -96,7 +96,6 @@
     "cli-table3": "^0.6.5",
     "fs-extra": "^11.3.3",
     "hjson": "^3.2.2",
-    "minimatch": "^11.0.1",
     "ora": "^9.3.0",
     "playwright-core": "^1.66.0",
     "winston": "^3.19.0"
